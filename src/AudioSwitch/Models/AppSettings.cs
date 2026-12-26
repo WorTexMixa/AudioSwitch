@@ -4,6 +4,8 @@ internal sealed record DeviceBinding(string Id, string Name, string Hotkey);
 
 internal sealed record AppSettings(int SchemaVersion, DeviceBinding[] Devices, string ToggleHotkey)
 {
+    public string Theme { get; init; } = "System";
+
     public Shortcut[] Shortcuts() => Shortcut.ParseSet([Devices[0].Hotkey, Devices[1].Hotkey, ToggleHotkey])
         ?? throw new InvalidDataException("Invalid shortcuts.");
 }

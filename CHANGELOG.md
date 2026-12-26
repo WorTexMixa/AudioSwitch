@@ -6,6 +6,9 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 
 ### Added
 
+- Windows 11-style settings with system, light and dark themes, live device status and keyboard shortcut recording.
+- Per-monitor DPI awareness and a multi-resolution application icon.
+
 - Background tray mode with an output menu, shortcut labels, live endpoint updates and an Exit command.
 - Single-instance protection for interactive modes within each Windows session.
 - Tray settings for changing the saved pair and shortcuts without restarting, plus one-time switching to other outputs.

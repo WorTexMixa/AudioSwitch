@@ -1,171 +1,392 @@
 using System.ComponentModel;
+using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 using AudioSwitch.Audio;
+using AudioSwitch.Hotkeys;
 using AudioSwitch.Models;
+using Microsoft.Win32;
 
 namespace AudioSwitch.UI;
 
 internal sealed class SettingsForm : Form
 {
-    private sealed record Output(string Id, string Name, bool Online)
-    {
-        public override string ToString() => Online ? Name : $"{Name} (offline)";
-    }
-
-    private readonly ComboBox[] devices = [new(), new()];
-    private readonly ComboBox[] modifiers = [new(), new(), new()];
-    private readonly ComboBox[] keys = [new(), new(), new()];
-    private readonly Label status = new();
     private readonly Action<AppSettings> apply;
+    private readonly Shortcut[] shortcuts;
+    private readonly DeviceBinding?[] selection = new DeviceBinding?[2];
+    private readonly SettingsButton[] pickers = new SettingsButton[2];
+    private readonly SettingsButton[] recorders = new SettingsButton[3];
+    private readonly Label[] states = new Label[2];
+    private readonly Label current;
+    private readonly Label status;
+    private readonly SettingsButton theme;
+    private readonly ToolTip tips = new();
+    private readonly ContextMenuStrip choices = new();
+    private readonly Font bodyFont = new("Segoe UI", 10);
+    private readonly Font titleFont = new("Segoe UI Semibold", 18);
+    private readonly Font strong = new("Segoe UI Semibold", 10);
+    private readonly Font symbols = new("Segoe MDL2 Assets", 15);
+    private Appearance palette;
+    private string mode;
+    private int recording = -1;
+    private const string Hint = "Click a shortcut and press a new combination. Esc cancels recording.";
 
     public SettingsForm(AppSettings? settings, Action<AppSettings> apply)
     {
         this.apply = apply;
+        mode = settings?.Theme is "Light" or "Dark" ? settings.Theme : "System";
+        palette = Appearance.Resolve(mode);
+        shortcuts = settings?.Shortcuts() ?? Shortcut.ParseSet(["Ctrl+Alt+1", "Ctrl+Alt+2", "Ctrl+Alt+3"])!;
+        SuspendLayout();
         Text = "AudioSwitch settings";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
+        DoubleBuffered = true;
+        Font = bodyFont;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(656, 360);
-        BackColor = SystemColors.Window;
-        ForeColor = SystemColors.WindowText;
+        ClientSize = new Size(706, 496);
+        AutoScroll = true;
 
-        AddLabel("Playback devices", 24, 22, 350);
-        AddLabel("Global shortcuts", 414, 22, 220);
-        var shortcuts = settings?.Shortcuts() ?? Shortcut.ParseSet(["Ctrl+Alt+1", "Ctrl+Alt+2", "Ctrl+Alt+3"])!;
+        Caption("Audio outputs", 24, 14, 385, 38, titleFont);
+        current = Caption("", 25, 56, 654, 23);
+        current.AutoEllipsis = true;
+        var refresh = ButtonAt("Refresh", 430, 19, 108);
+        refresh.Click += (_, _) => RefreshDevices();
+        theme = ButtonAt("", 546, 19, 136, chevron: true);
+        theme.Click += (_, _) => ChooseTheme();
+        tips.SetToolTip(theme, "Appearance");
+        Caption("Playback devices", 25, 95, 344, 24, strong);
+        Caption("Global shortcuts", 473, 95, 190, 24, strong);
+
         for (int i = 0; i < 3; i++)
         {
-            int y = 54 + i * 50;
+            int slot = i;
+            int y = 124 + 91 * i;
+            Caption(i == 2 ? "\uE8AB" : "\uE767", 43, y + 27, 34, 29, symbols);
             if (i < 2)
             {
-                SetPicker(devices[i], $"Output {i + 1}", 24, y, 374);
-                devices[i].DropDownWidth = 540;
-                if (settings is not null)
-                {
-                    var saved = settings.Devices[i];
-                    devices[i].Items.Add(new Output(saved.Id, saved.Name, false));
-                    devices[i].SelectedIndex = 0;
-                }
+                selection[i] = settings?.Devices[i];
+                Caption($"Output {i + 1}", 86, y + 9, 90, 23, strong);
+                states[i] = Caption("", 181, y + 9, 247, 23);
+                pickers[i] = ButtonAt("", 86, y + 35, 357, chevron: true);
+                pickers[i].Click += (_, _) => ChooseDevice(slot);
             }
             else
             {
-                AddLabel("Toggle between these outputs", 24, y + 4, 374);
+                Caption("Toggle outputs", 86, y + 15, 340, 24, strong);
+                Caption("Switch between the two selected devices", 86, y + 40, 365, 25);
             }
-
-            SetPicker(modifiers[i], $"Shortcut {i + 1} modifiers", 414, y, 138);
-            SetPicker(keys[i], $"Shortcut {i + 1} key", 562, y, 70);
-            modifiers[i].Items.AddRange(["Ctrl+Alt", "Ctrl+Shift", "Alt+Shift", "Ctrl+Alt+Shift", "Ctrl", "Alt"]);
-            foreach (char key in "1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ")
-            {
-                keys[i].Items.Add(key.ToString());
-            }
-            string shortcut = shortcuts[i].ToString();
-            modifiers[i].SelectedItem = shortcut[..^2];
-            keys[i].SelectedItem = shortcut[^1..];
+            var key = ButtonAt("", 473, y + (i == 2 ? 23 : 35), 190, keycaps: true);
+            recorders[i] = key;
+            key.Click += (_, _) => BeginRecording(slot);
+            key.Leave += (_, _) => EndRecording();
+            DrawShortcut(i);
         }
 
-        AddLabel("Saving updates your shortcuts immediately and leaves the current output unchanged.", 24, 201, 608);
-        status.SetBounds(24, 231, 608, 52);
-        status.ForeColor = SystemColors.HotTrack;
-        status.UseMnemonic = false;
-        Controls.Add(status);
-
-        var refresh = new Button { Text = "Refresh devices" };
-        refresh.SetBounds(24, 299, 148, 36);
-        refresh.Click += (_, _) => RefreshDevices();
-        var cancel = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel };
-        cancel.SetBounds(406, 299, 108, 36);
-        var save = new Button { Text = "Save" };
-        save.SetBounds(524, 299, 108, 36);
+        status = Caption(Hint, 25, 397, 655, 41);
+        var cancel = ButtonAt("Cancel", 410, 441, 112);
+        cancel.DialogResult = DialogResult.Cancel;
+        var save = ButtonAt("Save changes", 530, 441, 152, primary: true);
         save.Click += (_, _) => Save();
-        Controls.AddRange([refresh, cancel, save]);
         AcceptButton = save;
         CancelButton = cancel;
+        Deactivate += (_, _) => EndRecording();
+        ApplyTheme();
+        RefreshDevices();
+        ResumeLayout(true);
+    }
+
+    private Label Caption(string text, int x, int y, int width, int height, Font? font = null)
+    {
+        var label = new Label { Text = text, Font = font ?? Font, UseMnemonic = false, BackColor = Color.Transparent };
+        label.SetBounds(x, y, width, height);
+        Controls.Add(label);
+        return label;
+    }
+
+    private SettingsButton ButtonAt(string text, int x, int y, int width, bool primary = false,
+        bool chevron = false, bool keycaps = false)
+    {
+        var button = new SettingsButton { Text = text, Primary = primary, Chevron = chevron,
+            Keycaps = keycaps, Font = primary || keycaps ? strong : Font, TabIndex = Controls.Count };
+        button.SetBounds(x, y, width, 36);
+        Controls.Add(button);
+        return button;
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e)
+    {
+        base.OnPaintBackground(e);
+        var g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using var surface = new SolidBrush(palette.Surface);
+        using var border = new Pen(palette.Border);
+        int radius = LogicalToDeviceUnits(9);
+        for (int i = 0; i < 3; i++)
+        {
+            using var card = new GraphicsPath();
+            var rect = new Rectangle(LogicalToDeviceUnits(24), LogicalToDeviceUnits(124 + 91 * i),
+                LogicalToDeviceUnits(658), LogicalToDeviceUnits(83));
+            rect.Offset(AutoScrollPosition);
+            card.AddRoundedRectangle(rect, new Size(radius, radius));
+            g.FillPath(surface, card);
+            g.DrawPath(border, card);
+        }
+    }
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        ApplyTheme();
+        RefreshDevices();
+        SystemEvents.UserPreferenceChanged += OnPreferenceChanged;
+        var workArea = Screen.FromControl(this).WorkingArea;
+        if (Height > workArea.Height || Width > workArea.Width)
+        {
+            Size = new Size(Math.Min(Width, workArea.Width), Math.Min(Height, workArea.Height));
+            CenterToScreen();
+        }
+        pickers[0].Focus();
+    }
+
+    private void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        if (InvokeRequired)
+        {
+            BeginInvoke(() => OnPreferenceChanged(sender, e));
+            return;
+        }
+        ApplyTheme();
         RefreshDevices();
     }
 
-    private void AddLabel(string text, int x, int y, int width)
+    private void ApplyTheme()
     {
-        var label = new Label { Text = text };
-        label.SetBounds(x, y, width, 25);
-        Controls.Add(label);
+        palette = Appearance.Resolve(mode);
+        BackColor = palette.Canvas;
+        ForeColor = palette.Text;
+        theme.Text = mode;
+        theme.AccessibleName = $"Theme: {mode}";
+        foreach (var button in Controls.OfType<SettingsButton>())
+        {
+            button.Palette = palette;
+        }
+        foreach (var label in Controls.OfType<Label>())
+        {
+            label.ForeColor = label.Font == symbols ? palette.Accent : label.Font == Font ? palette.Muted : palette.Text;
+        }
+        choices.BackColor = palette.Surface;
+        choices.ForeColor = palette.Text;
+        choices.Renderer = new MenuRenderer(palette);
+        if (IsHandleCreated && OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+        {
+            int dark = palette.Dark ? 1 : 0;
+            DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int));
+        }
+        Invalidate(true);
     }
 
-    private void SetPicker(ComboBox picker, string label, int x, int y, int width)
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
+
+    private sealed class MenuRenderer(Appearance colors) : ToolStripSystemRenderer
     {
-        picker.AccessibleName = label;
-        picker.DropDownStyle = ComboBoxStyle.DropDownList;
-        picker.SetBounds(x, y, width, 28);
-        Controls.Add(picker);
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            using var brush = new SolidBrush(e.Item.Selected ? colors.Hover : colors.Surface);
+            e.Graphics.FillRectangle(brush, new Rectangle(Point.Empty, e.Item.Size));
+        }
+
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            e.TextColor = colors.Text;
+            base.OnRenderItemText(e);
+        }
     }
 
-    private void RefreshDevices()
+    private void ClearChoices()
+    {
+        while (choices.Items.Count > 0) choices.Items[0].Dispose();
+    }
+
+    private void ChooseTheme()
+    {
+        ClearChoices();
+        foreach (var option in new[] { "System", "Light", "Dark" })
+        {
+            var item = new ToolStripMenuItem(option) { Checked = mode == option };
+            item.Click += (_, _) => { mode = option; ApplyTheme(); RefreshDevices(); };
+            choices.Items.Add(item);
+        }
+        choices.Show(theme, new Point(0, theme.Height));
+    }
+
+    private void ChooseDevice(int index)
+    {
+        var devices = RefreshDevices();
+        if (devices.Count == 0) return;
+        ClearChoices();
+        foreach (var output in devices)
+        {
+            var item = new ToolStripMenuItem(output.Name.Replace("&", "&&"))
+            {
+                Checked = output.Id == selection[index]?.Id
+            };
+            item.Click += (_, _) =>
+            {
+                selection[index] = new DeviceBinding(output.Id, output.Name, shortcuts[index].ToString());
+                RefreshDevices();
+            };
+            choices.Items.Add(item);
+        }
+        choices.Show(pickers[index], new Point(0, pickers[index].Height));
+    }
+
+    public IReadOnlyList<AudioDevice> RefreshDevices()
     {
         try
         {
-            var active = AudioDeviceService.GetActiveOutputs();
-            foreach (var picker in devices)
+            var devices = AudioDeviceService.GetActiveOutputs();
+            var active = devices.FirstOrDefault(d => d.DefaultRoles.Contains(AudioRole.Multimedia));
+            current.Text = $"Current output: {active?.Name ?? "Unavailable"}";
+            for (int i = 0; i < 2; i++)
             {
-                var previous = picker.SelectedItem as Output;
-                picker.Items.Clear();
-                foreach (var device in active)
-                {
-                    int index = picker.Items.Add(new Output(device.Id, device.Name, true));
-                    if (device.Id == previous?.Id)
-                    {
-                        picker.SelectedIndex = index;
-                    }
-                }
-                if (previous is not null && picker.SelectedIndex < 0)
-                {
-                    picker.SelectedIndex = picker.Items.Add(previous with { Online = false });
-                }
+                var selected = selection[i];
+                var device = devices.FirstOrDefault(d => d.Id == selected?.Id);
+                pickers[i].Text = device?.Name ?? selected?.Name ?? "Choose an output";
+                pickers[i].AccessibleName = $"Output {i + 1}: {pickers[i].Text}";
+                tips.SetToolTip(pickers[i], pickers[i].Text);
+                bool isActive = device is not null && device.Id == active?.Id;
+                states[i].Text = selected is null ? "" : device is null ? "Offline" : isActive ? "●  Current" : "Connected";
+                states[i].ForeColor = device is null ? palette.Error : isActive ? palette.Active : palette.Muted;
             }
-            status.Text = active.Count < 2 ? "Connect two outputs, then refresh the device list." : "";
+            if (recording < 0)
+            {
+                if (devices.Count < 2) Report("Connect two outputs and refresh the list.");
+                else Report(Hint, false);
+            }
+            return devices;
         }
         catch (Exception error) when (error is COMException or InvalidCastException or UnauthorizedAccessException)
         {
-            status.Text = "Cannot read audio devices. Check Windows Audio and try again.";
+            Report("Cannot read audio devices. Check Windows Audio and try again.");
+            return [];
         }
+    }
+
+    private void Report(string text, bool error = true)
+    {
+        status.Text = text;
+        status.ForeColor = error ? palette.Error : palette.Muted;
+    }
+
+    private void DrawShortcut(int index)
+    {
+        var button = recorders[index];
+        button.Recording = recording == index;
+        button.Text = button.Recording ? "Press keys…" : shortcuts[index].ToString().Replace("+", " + ");
+        button.AccessibleName = $"{(index == 2 ? "Toggle" : $"Output {index + 1}")} shortcut: {button.Text}";
+    }
+
+    private void BeginRecording(int index)
+    {
+        recording = index;
+        DrawShortcut(index);
+        Report("Press Ctrl or Alt with a letter or digit. Shift is optional. Esc cancels.", false);
+    }
+
+    private void EndRecording()
+    {
+        if (recording < 0) return;
+        int index = recording;
+        recording = -1;
+        DrawShortcut(index);
+        Report(Hint, false);
+    }
+
+    public void CaptureShortcut(Shortcut shortcut)
+    {
+        if (recording < 0 || !ContainsFocus) return;
+        if (shortcut == new Shortcut(Hotkeys.Modifiers.Ctrl, 'C'))
+        {
+            Report("Ctrl+C is reserved. Choose another shortcut.");
+            return;
+        }
+        shortcuts[recording] = shortcut;
+        EndRecording();
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (recording < 0) return base.ProcessCmdKey(ref msg, keyData);
+        var code = keyData & Keys.KeyCode;
+        if (code == Keys.Escape)
+        {
+            EndRecording();
+            return true;
+        }
+        if (code == Keys.Tab || keyData == (Keys.Alt | Keys.F4)) return base.ProcessCmdKey(ref msg, keyData);
+        if (code is Keys.ControlKey or Keys.Menu or Keys.ShiftKey) return true;
+        if ((keyData & (Keys.Control | Keys.Alt)) != 0 &&
+            code is >= Keys.A and <= Keys.Z or >= Keys.D0 and <= Keys.D9)
+        {
+            var flags = (keyData.HasFlag(Keys.Control) ? Hotkeys.Modifiers.Ctrl : 0)
+                | (keyData.HasFlag(Keys.Alt) ? Hotkeys.Modifiers.Alt : 0)
+                | (keyData.HasFlag(Keys.Shift) ? Hotkeys.Modifiers.Shift : 0);
+            CaptureShortcut(new Shortcut(flags, (char)code));
+        }
+        else Report("Use Ctrl or Alt with A–Z or a top-row digit.");
+        return true;
     }
 
     private void Save()
     {
-        RefreshDevices();
-        if (status.Text.Length > 0)
+        var active = RefreshDevices();
+        if (active.Count < 2) return;
+        var first = active.FirstOrDefault(d => d.Id == selection[0]?.Id);
+        var second = active.FirstOrDefault(d => d.Id == selection[1]?.Id);
+        if (first is null || second is null || first.Id == second.Id)
         {
+            Report("Select two different connected outputs.");
             return;
         }
-        if (devices[0].SelectedItem is not Output { Online: true } first ||
-            devices[1].SelectedItem is not Output { Online: true } second || first.Id == second.Id)
+        if (shortcuts.Distinct().Count() != 3)
         {
-            status.Text = "Select two different connected outputs.";
+            Report("Choose three different shortcuts.");
             return;
         }
-
-        var bindings = modifiers.Zip(keys, (modifier, key) => $"{modifier.Text}+{key.Text}").ToArray();
-        if (Shortcut.ParseSet(bindings) is null)
-        {
-            status.Text = "Choose three different shortcuts. Ctrl+C is reserved.";
-            return;
-        }
-
         try
         {
             apply(new AppSettings(1, [
-                new DeviceBinding(first.Id, first.Name, bindings[0]),
-                new DeviceBinding(second.Id, second.Name, bindings[1])
-            ], bindings[2]));
+                new DeviceBinding(first.Id, first.Name, shortcuts[0].ToString()),
+                new DeviceBinding(second.Id, second.Name, shortcuts[1].ToString())
+            ], shortcuts[2].ToString()) { Theme = mode });
             DialogResult = DialogResult.OK;
         }
         catch (Win32Exception error)
         {
-            status.Text = error.Message;
+            Report(error.Message);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            status.Text = "Cannot save settings. Previous assignments are still active.";
+            Report("Cannot save settings. Previous assignments are still active.");
         }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            SystemEvents.UserPreferenceChanged -= OnPreferenceChanged;
+            choices.Dispose();
+            tips.Dispose();
+            bodyFont.Dispose();
+            strong.Dispose();
+            symbols.Dispose();
+            titleFont.Dispose();
+        }
+        base.Dispose(disposing);
     }
 }

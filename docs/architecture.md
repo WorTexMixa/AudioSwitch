@@ -40,6 +40,10 @@ The console keeps two explicitly selected endpoint IDs in memory. Direct command
 
 ## Desktop lifetime
 
+The settings form edits a draft and keeps assigned IDs even if a device goes offline. Endpoint notifications refresh availability without changing the draft. The optional JSON field `theme` defaults to `System` for existing version 1 files. Theme selection applies to the settings window.
+
+While a shortcut field is recording, the form processes focused key messages. The tray forwards shortcuts already owned by AudioSwitch to the editor. No global keyboard hook is installed. Closing the dialog resumes normal switching.
+
 The tray settings dialog revalidates endpoint IDs before saving. Shortcut changes reuse existing registrations, including when commands swap keys. New registrations are acquired before writing the JSON file. A conflict or failed write releases only new registrations. After a successful save, obsolete registrations are released and the tray menu reflects the new bindings.
 
 A named session-local mutex guards all modes except read-only listing. The console subsystem stays enabled for CLI compatibility. Tray startup detaches the process from the console and runs a WinForms application context with no main form.

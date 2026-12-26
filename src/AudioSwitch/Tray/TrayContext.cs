@@ -21,7 +21,8 @@ internal sealed class TrayContext : ApplicationContext
     private readonly SettingsService store;
     private readonly HotkeyService.Registration registration;
     private AppSettings? settings;
-    private bool editing;
+    private SettingsForm? editor;
+    private bool IsEditing => editor is not null;
     private readonly HotkeyWindow window;
     private int pending;
 
@@ -48,8 +49,8 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         menu.Opening += (_, args) =>
         {
-            args.Cancel = editing;
-            if (!editing) RefreshOutputs();
+            args.Cancel = IsEditing;
+            if (!IsEditing) RefreshOutputs();
         };
         icon.ContextMenuStrip = menu;
         icon.Icon = artwork;
@@ -57,6 +58,7 @@ internal sealed class TrayContext : ApplicationContext
 
     public void Run()
     {
+        using var events = new AudioNotifications(QueueRefresh);
         if (settings is not null)
         {
             try
@@ -73,7 +75,7 @@ internal sealed class TrayContext : ApplicationContext
         {
             return;
         }
-        using var events = new AudioNotifications(QueueRefresh);
+
         RefreshOutputs();
         icon.Visible = true;
         Application.Run(this);
@@ -84,7 +86,8 @@ internal sealed class TrayContext : ApplicationContext
         int index = registration.IndexOf(id);
         if (index >= 0)
         {
-            Activate(index);
+            if (editor is not null && settings is not null) editor.CaptureShortcut(settings.Shortcuts()[index]);
+            else Activate(index);
         }
     }
 
@@ -106,18 +109,18 @@ internal sealed class TrayContext : ApplicationContext
 
     private bool EditSettings()
     {
-        if (editing) return false;
-        editing = true;
+        if (IsEditing) return false;
         try
         {
             using var form = new SettingsForm(settings, next => Apply(next, true)) { Icon = artwork };
+            editor = form;
             if (form.ShowDialog() != DialogResult.OK) return false;
             RefreshOutputs();
             return true;
         }
         finally
         {
-            editing = false;
+            editor = null;
         }
     }
 
@@ -133,6 +136,7 @@ internal sealed class TrayContext : ApplicationContext
             window.BeginInvoke(() =>
             {
                 Interlocked.Exchange(ref pending, 0);
+                editor?.RefreshDevices();
                 RefreshOutputs();
             });
         }
@@ -194,7 +198,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private void Activate(int index, string? explicitId = null)
     {
-        if (settings is null || editing) return;
+        if (settings is null || IsEditing) return;
         try
         {
             var first = settings.Devices[0];

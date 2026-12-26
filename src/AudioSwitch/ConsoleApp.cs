@@ -175,7 +175,7 @@ internal static class ConsoleApp
             var settings = new AppSettings(1, [
                 new DeviceBinding(first.Id, first.Name, keys[0].ToString()),
                 new DeviceBinding(second.Id, second.Name, keys[1].ToString())
-            ], keys[2].ToString());
+            ], keys[2].ToString()) { Theme = saved?.Theme ?? "System" };
             try
             {
                 store.Save(settings, invalid);

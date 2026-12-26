@@ -14,12 +14,12 @@
 - [x] 5. Persist and validate assignments in local JSON. Handle missing devices and invalid settings.
 - [x] 6. Add a single-instance tray application and device notifications.
 - [x] 6.1. Add a basic WinForms editor for first launch and live tray settings.
-- [ ] 7. Refine and test the settings interface across display scales, keyboard navigation and device changes.
+- [x] 7. Refine the settings interface and test keyboard navigation, simulated scaling and changes in device availability.
 
 ## Stable release · 1.0.0 target
 
 - [ ] 8. Add optional per-user startup and switch notifications.
-- [ ] 9. Test disconnects, role changes, conflicts and recovery. Measure idle resource use.
+- [ ] 9. Test physical disconnects, mixed-DPI monitors, role changes, conflicts and recovery. Measure idle resource use.
 - [ ] 10. Build and test on GitHub Actions. Verify the self-contained x64 executable on a clean system.
 - [ ] 11. Document tested Windows versions, limitations and release checks. Obtain approval before publishing.
 
