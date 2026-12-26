@@ -1,0 +1,43 @@
+# Build and test output
+[Bb]in/
+[Oo]bj/
+artifacts/
+publish/
+TestResults/
+*.binlog
+*.trx
+*.nupkg
+*.snupkg
+*.coverage
+*.coveragexml
+
+# Local IDE state
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+*.DotSettings.user
+*.code-workspace
+
+# Machine-specific settings, diagnostics and credentials
+settings.json
+settings.json.*
+*.local.json
+*.log
+*.dmp
+*.pfx
+*.p12
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+secrets.json
+*.pubxml
+
+# OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store
