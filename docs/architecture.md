@@ -22,7 +22,9 @@ Add each component with its first use. Keep selection rules independent of Windo
 
 Use [IMMDeviceEnumerator](https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nn-mmdeviceapi-immdeviceenumerator) to enumerate active render endpoints. Query the console, multimedia and communications defaults separately. Treat [endpoint IDs](https://learn.microsoft.com/en-us/windows/win32/coreaudio/endpoint-id-strings) as opaque. Display names can collide or change.
 
-Store user assignments in `%LOCALAPPDATA%\AudioSwitch\settings.json`. Preserve unavailable assignments and offer reassignment. Never infer a replacement from a name or list position.
+`SettingsService` reads schema version 1 from `%LOCALAPPDATA%\AudioSwitch\settings.json`. Each device binding holds an endpoint ID, display name and shortcut. The toggle shortcut belongs to the pair. Missing endpoints require explicit reassignment by the user.
+
+After registration succeeds, the app writes a temporary file in the same directory and renames it into place. Replacing malformed data creates a backup. Unknown versions block setup to protect settings written by newer builds.
 
 ## Switching risk
 

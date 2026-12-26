@@ -2,14 +2,15 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using AudioSwitch.Audio;
+using AudioSwitch.Configuration;
 using AudioSwitch.Hotkeys;
 using AudioSwitch.Models;
 
 Console.OutputEncoding = Encoding.UTF8;
 Console.WriteLine("AudioSwitch");
-if (args is not ([] or ["--list"] or ["--hotkeys"] or ["--hotkeys", _, _, _]))
+if (args is not ([] or ["--list"] or ["--hotkeys" or "--configure"] or ["--hotkeys" or "--configure", _, _, _]))
 {
-    Console.Error.WriteLine("Usage: AudioSwitch [--list | --hotkeys [first second toggle]]");
+    Console.Error.WriteLine("Usage: AudioSwitch [--list | (--hotkeys | --configure) [first second toggle]]");
     return 2;
 }
 
@@ -43,9 +44,9 @@ try
     }
 
     Console.WriteLine("[0] Exit without changes");
-    if (args is ["--hotkeys", ..])
+    if (args.Length > 0)
     {
-        return RunHotkeys(devices, args.Length == 1 ? ["Ctrl+Alt+1", "Ctrl+Alt+2", "Ctrl+Alt+3"] : args[1..]);
+        return RunHotkeys(devices, args[0] == "--configure", args[1..]);
     }
 
     var target = Choose(devices, "Select a playback device");
@@ -86,39 +87,101 @@ static AudioDevice? Choose(IReadOnlyList<AudioDevice> devices, string prompt, st
     }
 }
 
-static int RunHotkeys(IReadOnlyList<AudioDevice> devices, string[] bindings)
+static int RunHotkeys(IReadOnlyList<AudioDevice> devices, bool configure, string[] bindings)
 {
-    var parsed = bindings.Select(Shortcut.Parse).ToArray();
-    if (parsed.Contains(null) || parsed.Distinct().Count() != 3)
-    {
-        Console.Error.WriteLine("Use three distinct shortcuts with Ctrl or Alt, optional Shift and one letter or digit.");
-        return 2;
-    }
     if (devices.Count < 2)
     {
-        Console.Error.WriteLine("Hotkey mode requires two active outputs.");
+        Console.Error.WriteLine("Connect two outputs and retry. Saved settings are unchanged.");
         return 1;
     }
 
-    var keys = parsed.Select(key => key!.Value).ToArray();
-    if (keys.Contains(new Shortcut(Modifiers.Ctrl, 'C')))
+    var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+    if (string.IsNullOrEmpty(root))
     {
-        Console.Error.WriteLine("Ctrl+C is reserved for stopping AudioSwitch.");
+        Console.Error.WriteLine("Local application data is unavailable.");
+        return 1;
+    }
+    var store = new SettingsService(Path.Combine(root, "AudioSwitch"));
+    AppSettings? saved = null;
+    bool invalid = false;
+    try
+    {
+        saved = store.Load();
+    }
+    catch (System.Text.Json.JsonException)
+    {
+        invalid = true;
+        Console.Error.WriteLine("Invalid settings. Completing setup will back up the original file.");
+    }
+    catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+    {
+        Console.Error.WriteLine($"Cannot load settings. {error.Message}");
+        return 1;
+    }
+
+    bool overrideKeys = bindings.Length > 0;
+    if (!overrideKeys)
+    {
+        bindings = saved is null ? ["Ctrl+Alt+1", "Ctrl+Alt+2", "Ctrl+Alt+3"]
+            : [saved.Devices[0].Hotkey, saved.Devices[1].Hotkey, saved.ToggleHotkey];
+    }
+    var keys = Shortcut.ParseSet(bindings);
+    if (keys is null)
+    {
+        Console.Error.WriteLine("Use three distinct shortcuts with Ctrl or Alt and a letter or digit. Ctrl+C is reserved.");
         return 2;
     }
-    var first = Choose(devices, $"Output for {keys[0]}");
-    if (first is null)
+
+    AudioDevice? first = null;
+    AudioDevice? second = null;
+    if (!configure && saved is not null)
     {
-        return 0;
+        first = devices.FirstOrDefault(device => device.Id == saved.Devices[0].Id);
+        second = devices.FirstOrDefault(device => device.Id == saved.Devices[1].Id);
+        if (first is null || second is null)
+        {
+            Console.Error.WriteLine("Saved output unavailable. Select both outputs again or enter 0 to keep settings.");
+        }
     }
-    var second = Choose(devices, $"Output for {keys[1]}", first.Id);
-    if (second is null)
+    bool save = overrideKeys || first is null || second is null;
+    if (first is null || second is null)
     {
-        return 0;
+        first = Choose(devices, $"Output for {keys[0]}");
+        if (first is null)
+        {
+            return 0;
+        }
+        second = Choose(devices, $"Output for {keys[1]}", first.Id);
+        if (second is null)
+        {
+            return 0;
+        }
+    }
+
+    void SaveAssignments()
+    {
+        if (!save)
+        {
+            return;
+        }
+
+        var settings = new AppSettings(1, [
+            new DeviceBinding(first.Id, first.Name, keys[0].ToString()),
+            new DeviceBinding(second.Id, second.Name, keys[1].ToString())
+        ], keys[2].ToString());
+        try
+        {
+            store.Save(settings, invalid);
+            Console.WriteLine("Settings saved.");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            Console.Error.WriteLine("Cannot save settings. Shortcuts are active for this session only.");
+        }
     }
 
     Console.WriteLine($"\n{keys[0]}: {first.Name}\n{keys[1]}: {second.Name}\n{keys[2]}: Toggle");
-    HotkeyService.Run(keys, index =>
+    HotkeyService.Run(keys, SaveAssignments, index =>
     {
         try
         {

@@ -6,7 +6,7 @@ Switch the default Windows playback device from the terminal while keeping calls
 
 AudioSwitch lists active outputs and shows which ones Windows uses for console audio, media and calls. After a switch, it reads all three defaults back and reports any mismatch. Apps with a manually selected output may keep using it.
 
-Global shortcuts work while the console is open. There are no packaged releases yet. Saved settings and a tray interface are on the [roadmap](ROADMAP.md).
+Global shortcuts work while the console is open. AudioSwitch remembers the selected devices and shortcuts between runs. There are no packaged releases yet. A tray interface is on the [roadmap](ROADMAP.md).
 
 ## Run the development build
 
@@ -34,7 +34,7 @@ Current output: Speakers
 
 `Current output` shows the Windows multimedia default. If no listed device has that role, the summary shows `Unavailable`. The list still shows the console and communications defaults separately.
 
-Numbers reflect the current list order. Endpoint IDs stay in memory. With no active outputs the app prints `No active playback devices found.` and exits successfully.
+Numbers reflect the current list order. The list command never saves endpoint IDs. With no active outputs the app prints `No active playback devices found.` and exits successfully.
 
 ## Switch outputs
 
@@ -44,7 +44,7 @@ dotnet run --project src/AudioSwitch --no-build
 
 Enter the number of the desired output or enter `0` to cancel. A selection changes Windows defaults immediately and persists after exit. To switch back, run the app again and select the original device.
 
-AudioSwitch checks the selected endpoint ID again before switching and reads all three roles back afterward. If verification fails, inspect the current settings with `--list`. A partial change is possible. Exit codes are 0 for success or cancellation, 1 for an audio failure and 2 for invalid arguments.
+AudioSwitch checks the selected endpoint ID again before switching and reads all three roles back afterward. If verification fails, inspect the current settings with `--list`. A partial change is possible. Exit codes are 0 for success or cancellation, 1 for a runtime failure and 2 for invalid arguments.
 
 ## How the prototype evolved
 
@@ -65,7 +65,7 @@ Development is AI-assisted. The [agent instructions](AGENTS.md) describe the wor
 dotnet run --project src/AudioSwitch -- --hotkeys
 ```
 
-Enter two different device numbers when prompted. Their order determines the assignments for this session. Enter `0` to cancel setup. After registration, switch to another app and use the top-row digits. Return to the terminal and press **Ctrl+C** to stop.
+On first use, enter two different device numbers. Their order determines the assignments. Enter `0` to cancel setup. After registration, switch to another app and use the top-row digits. Return to the terminal and press **Ctrl+C** to stop. Subsequent `--hotkeys` runs reuse the saved pair.
 
 | Shortcut | Action |
 | --- | --- |
@@ -75,7 +75,7 @@ Enter two different device numbers when prompted. Their order determines the ass
 
 Toggle checks the current multimedia default on every press. If it is outside the pair, choose one of the two direct shortcuts first. A disconnected target is never replaced by another device. Restart setup if its ID changes.
 
-To override all three combinations for one session, pass them in first, second, toggle order.
+To change and save all three combinations, pass them in first, second, toggle order.
 
 ```powershell
 dotnet run --project src/AudioSwitch -- --hotkeys Ctrl+Shift+7 Ctrl+Shift+8 Ctrl+Shift+9
@@ -83,9 +83,21 @@ dotnet run --project src/AudioSwitch -- --hotkeys Ctrl+Shift+7 Ctrl+Shift+8 Ctrl
 
 Use Ctrl or Alt or both, optional Shift, and one letter (A–Z) or digit (0–9). Ctrl+C is reserved. If a combination is in use, registration stops and any shortcuts acquired during setup are released. Choose another combination and retry.
 
+## Local settings
+
+To select both devices again, stop the running instance and run
+
+```powershell
+dotnet run --project src/AudioSwitch -- --configure
+```
+
+This keeps your current shortcuts unless you supply three new ones. Setup starts hotkey mode and saves only after all registrations succeed. A conflict or cancellation leaves the previous file intact. The single-switch and `--list` modes do not use this file.
+
+If an endpoint is unavailable, reconnect it and restart or explicitly reassign the pair. Names and list positions never substitute for IDs. If the JSON is malformed, completing setup preserves the old file as a uniquely named backup. Unsupported schema versions are left untouched.
+
 ## Design and privacy
 
-The prototype uses Windows Core Audio and has no third-party package dependencies. Switching relies on the undocumented `IPolicyConfig` interface, which may change in a Windows update. The app does not save endpoint IDs. Console output contains local device names, so review it before sharing screenshots or logs.
+The prototype uses Windows Core Audio and has no third-party package dependencies. Switching relies on the undocumented `IPolicyConfig` interface, which may change in a Windows update. The local file `%LOCALAPPDATA%\AudioSwitch\settings.json` contains endpoint IDs, names and shortcuts. Keep it and its backups private. Review console output before sharing screenshots or logs.
 
 See the [architecture](docs/architecture.md), [roadmap](ROADMAP.md), and [changelog](CHANGELOG.md).
 

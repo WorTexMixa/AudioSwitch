@@ -6,7 +6,7 @@ namespace AudioSwitch.Hotkeys;
 
 internal static class HotkeyService
 {
-    public static void Run(Shortcut[] shortcuts, Action<int> onPressed)
+    public static void Run(Shortcut[] shortcuts, Action onRegistered, Action<int> onPressed)
     {
         int registered = 0;
         var thread = HotkeyNative.GetCurrentThreadId();
@@ -30,6 +30,7 @@ internal static class HotkeyService
             }
 
             Console.CancelKeyPress += Stop;
+            onRegistered();
             Console.WriteLine("Hotkeys active. Press Ctrl+C in this terminal to stop.");
             while (true)
             {
