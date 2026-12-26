@@ -1,12 +1,12 @@
 # AudioSwitch
 
-Switch the default Windows playback device from the terminal while keeping calls on their current output.
+Switch the default Windows playback device from the system tray, global shortcuts or the terminal while keeping calls on their current output.
 
-**Console prototype** · C# · .NET 10 · Windows 11 x64 · [MIT](LICENSE)
+**Desktop preview** · C# · .NET 10 · WinForms · Windows 11 x64 · [MIT](LICENSE)
 
 AudioSwitch lists active outputs and shows which ones Windows uses for console audio, media and calls. After a switch, it reads all three defaults back and reports any mismatch. Apps with a manually selected output may keep using it.
 
-Global shortcuts work while the console is open. AudioSwitch remembers the selected devices and shortcuts between runs. There are no packaged releases yet. A tray interface is on the [roadmap](ROADMAP.md).
+AudioSwitch remembers your device pair and shortcuts. Tray mode runs in the background without an open terminal. There are no packaged releases yet. See the [roadmap](ROADMAP.md).
 
 ## Run the development build
 
@@ -36,7 +36,25 @@ Current output: Speakers
 
 Numbers reflect the current list order. The list command never saves endpoint IDs. With no active outputs the app prints `No active playback devices found.` and exits successfully.
 
-## Switch outputs
+## Run in the system tray
+
+On first launch, choose two different connected outputs and three shortcuts in the settings window. Click **Save** to start the tray app.
+
+From the repository root, launch the built application in the background.
+
+```powershell
+Start-Process -FilePath .\src\AudioSwitch\bin\Debug\net10.0-windows\AudioSwitch.exe -ArgumentList '--tray' -WindowStyle Hidden
+```
+
+Look for the turquoise waveform in the notification area or its overflow menu. Hover to see the multimedia output. Right-click to select an assigned device, toggle outputs or choose **Exit**. Disconnected outputs are disabled until they return.
+
+- **Other outputs** switches to another connected device once without replacing your saved pair. Use a direct shortcut to return to the pair.
+- **Settings…** edits both device assignments and all three shortcuts. Use **Refresh devices** after connecting headphones. **Save** applies changes immediately without switching the current output. **Cancel** discards edits.
+- Shortcuts pause while settings are open. If a shortcut is taken or saving fails, the previous configuration stays registered.
+
+Only one controlling instance can run per Windows session. The read-only `--list` command remains available. Exit the tray app before rebuilding or using an interactive console mode.
+
+## Switch outputs from the terminal
 
 ```powershell
 dotnet run --project src/AudioSwitch --no-build
@@ -85,7 +103,7 @@ Use Ctrl or Alt or both, optional Shift, and one letter (A–Z) or digit (0–9)
 
 ## Local settings
 
-To select both devices again, stop the running instance and run
+To select both devices again from the terminal, stop the running instance and run
 
 ```powershell
 dotnet run --project src/AudioSwitch -- --configure

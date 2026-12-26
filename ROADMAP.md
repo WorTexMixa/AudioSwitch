@@ -12,8 +12,9 @@
 
 - [x] 4. Register configurable global shortcuts. Detect conflicts and release registrations on exit.
 - [x] 5. Persist and validate assignments in local JSON. Handle missing devices and invalid settings.
-- [ ] 6. Add a single-instance tray application and device notifications.
-- [ ] 7. Add first-run device selection and shortcut editing in WinForms.
+- [x] 6. Add a single-instance tray application and device notifications.
+- [x] 6.1. Add a basic WinForms editor for first launch and live tray settings.
+- [ ] 7. Refine and test the settings interface across display scales, keyboard navigation and device changes.
 
 ## Stable release · 1.0.0 target
 

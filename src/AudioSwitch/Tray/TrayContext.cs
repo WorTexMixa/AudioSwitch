@@ -1,0 +1,263 @@
+using System.ComponentModel;
+using AudioSwitch.Configuration;
+using AudioSwitch.UI;
+using System.Runtime.InteropServices;
+using AudioSwitch.Audio;
+using AudioSwitch.Hotkeys;
+using AudioSwitch.Models;
+using AudioSwitch.Platform.Windows;
+
+namespace AudioSwitch.Tray;
+
+internal sealed class TrayContext : ApplicationContext
+{
+    private readonly NotifyIcon icon = new();
+    private readonly Icon artwork = TrayIcon.Create();
+    private readonly ContextMenuStrip menu = new();
+    private readonly ToolStripMenuItem current = new() { Enabled = false };
+    private readonly ToolStripMenuItem[] outputs = [new(), new()];
+    private readonly ToolStripMenuItem toggle = new("Toggle outputs");
+    private readonly ToolStripMenuItem other = new("Other outputs");
+    private readonly SettingsService store;
+    private readonly HotkeyService.Registration registration;
+    private AppSettings? settings;
+    private bool editing;
+    private readonly HotkeyWindow window;
+    private int pending;
+
+    public TrayContext(SettingsService store, AppSettings? settings)
+    {
+        this.store = store;
+        this.settings = settings;
+        window = new HotkeyWindow(HandleShortcut);
+        registration = new HotkeyService.Registration([], window.Handle);
+        menu.Items.Add(current);
+        menu.Items.Add(new ToolStripSeparator());
+        for (int i = 0; i < outputs.Length; i++)
+        {
+            int index = i;
+            outputs[i].Click += (_, _) => Activate(index);
+            menu.Items.Add(outputs[i]);
+        }
+        toggle.Click += (_, _) => Activate(2);
+        menu.Items.Add(toggle);
+        menu.Items.Add(other);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Settings…", null, (_, _) => EditSettings());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Exit", null, (_, _) => ExitThread());
+        menu.Opening += (_, args) =>
+        {
+            args.Cancel = editing;
+            if (!editing) RefreshOutputs();
+        };
+        icon.ContextMenuStrip = menu;
+        icon.Icon = artwork;
+    }
+
+    public void Run()
+    {
+        if (settings is not null)
+        {
+            try
+            {
+                Apply(settings, false);
+            }
+            catch (Win32Exception error)
+            {
+                MessageBox.Show(error.Message, "AudioSwitch", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!EditSettings()) return;
+            }
+        }
+        else if (!EditSettings())
+        {
+            return;
+        }
+        using var events = new AudioNotifications(QueueRefresh);
+        RefreshOutputs();
+        icon.Visible = true;
+        Application.Run(this);
+    }
+
+    private void HandleShortcut(int id)
+    {
+        int index = registration.IndexOf(id);
+        if (index >= 0)
+        {
+            Activate(index);
+        }
+    }
+
+    private void Apply(AppSettings next, bool persist)
+    {
+        var shortcuts = next.Shortcuts();
+        registration.Replace(shortcuts, () =>
+        {
+            if (persist)
+            {
+                store.Save(next, false);
+            }
+        });
+        settings = next;
+        outputs[0].ShortcutKeyDisplayString = shortcuts[0].ToString();
+        outputs[1].ShortcutKeyDisplayString = shortcuts[1].ToString();
+        toggle.ShortcutKeyDisplayString = shortcuts[2].ToString();
+    }
+
+    private bool EditSettings()
+    {
+        if (editing) return false;
+        editing = true;
+        try
+        {
+            using var form = new SettingsForm(settings, next => Apply(next, true)) { Icon = artwork };
+            if (form.ShowDialog() != DialogResult.OK) return false;
+            RefreshOutputs();
+            return true;
+        }
+        finally
+        {
+            editing = false;
+        }
+    }
+
+    // Core Audio callbacks can arrive on worker threads and in bursts.
+    private void QueueRefresh()
+    {
+        if (Interlocked.Exchange(ref pending, 1) != 0)
+        {
+            return;
+        }
+        try
+        {
+            window.BeginInvoke(() =>
+            {
+                Interlocked.Exchange(ref pending, 0);
+                RefreshOutputs();
+            });
+        }
+        catch (InvalidOperationException)
+        {
+            // The window was destroyed while a notification was in flight.
+        }
+    }
+
+    private void RefreshOutputs()
+    {
+        if (settings is null) return;
+        try
+        {
+            var devices = AudioDeviceService.GetActiveOutputs();
+            if (!other.DropDown.Visible)
+            {
+                while (other.DropDownItems.Count > 0)
+                {
+                    other.DropDownItems[0].Dispose();
+                }
+                foreach (var device in devices.Where(d => !settings.Devices.Any(b => b.Id == d.Id)))
+                {
+                    var item = new ToolStripMenuItem(Escape(device.Name))
+                    {
+                        Checked = device.DefaultRoles.Contains(AudioRole.Multimedia)
+                    };
+                    item.Click += (_, _) => Activate(0, device.Id);
+                    other.DropDownItems.Add(item);
+                }
+                other.Enabled = other.DropDownItems.Count > 0;
+            }
+            var active = devices.FirstOrDefault(d => d.DefaultRoles.Contains(AudioRole.Multimedia));
+            string name = active?.Name ?? "Unavailable";
+            current.Text = $"Current: {Escape(name)}";
+            string tooltip = $"AudioSwitch — {name}";
+            icon.Text = tooltip.Length > 63 ? tooltip[..62] + "…" : tooltip;
+            for (int i = 0; i < outputs.Length; i++)
+            {
+                var binding = settings.Devices[i];
+                var device = devices.FirstOrDefault(d => d.Id == binding.Id);
+                outputs[i].Enabled = device is not null;
+                outputs[i].Checked = active?.Id == binding.Id;
+                outputs[i].Text = device is null ? $"{Escape(binding.Name)} (offline)" : Escape(device.Name);
+            }
+            toggle.Enabled = outputs.All(item => item.Enabled) && outputs.Any(item => item.Checked);
+        }
+        catch (Exception error) when (IsAudioError(error))
+        {
+            icon.Text = "AudioSwitch — Audio unavailable";
+            current.Text = "Audio unavailable";
+            foreach (var item in outputs)
+            {
+                item.Enabled = item.Checked = false;
+            }
+            other.Enabled = toggle.Enabled = false;
+        }
+    }
+
+    private void Activate(int index, string? explicitId = null)
+    {
+        if (settings is null || editing) return;
+        try
+        {
+            var first = settings.Devices[0];
+            var second = settings.Devices[1];
+            string? id = explicitId ?? (index == 2
+                ? AudioSwitchService.GetToggleTargetId(first.Id, second.Id)
+                : settings.Devices[index].Id);
+            if (id is null)
+            {
+                Warn("Choose one of the assigned outputs before toggling.");
+                return;
+            }
+            var result = AudioSwitchService.SwitchTo(id);
+            if (result is null)
+            {
+                Warn("Output unavailable. Reconnect it or choose another device in Settings.");
+            }
+            else if (!result.Success)
+            {
+                Warn("Switch incomplete. Check the Windows output settings.");
+            }
+        }
+        catch (Exception error) when (IsAudioError(error))
+        {
+            Warn($"Windows audio error 0x{error.HResult:X8}.");
+        }
+        finally
+        {
+            RefreshOutputs();
+        }
+    }
+
+    private static bool IsAudioError(Exception error) =>
+        error is COMException or InvalidCastException or UnauthorizedAccessException;
+
+    private static string Escape(string name) => name.Replace("&", "&&");
+
+    private void Warn(string text) => icon.ShowBalloonTip(3000, "AudioSwitch", text, ToolTipIcon.Warning);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            icon.Visible = false;
+            icon.Dispose();
+            artwork.Dispose();
+            menu.Dispose();
+            registration.Dispose();
+            window.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    private sealed class HotkeyWindow(Action<int> onPressed) : Control
+    {
+        protected override void WndProc(ref Message message)
+        {
+            if (message.Msg == HotkeyNative.Hotkey && message.WParam >= 1 && message.WParam <= 0xBFFF)
+            {
+                onPressed((int)message.WParam);
+                return;
+            }
+            base.WndProc(ref message);
+        }
+    }
+}

@@ -2,9 +2,9 @@
 
 ## Current implementation
 
-The .NET 10 Windows console project starts with a read-only snapshot. `CoreAudioReader` reads active render endpoints and default IDs through the COM declarations in `CoreAudioInterop.cs`. It releases property values and COM references before the snapshot reaches the console.
+The .NET 10 application supports a WinForms tray and a console interface. `CoreAudioReader` reads active render endpoints and default IDs through the COM declarations in `CoreAudioInterop.cs`. It releases property values and COM references after reading a snapshot.
 
-`AudioDeviceService` matches each default ID to the corresponding output. A missing default leaves that role unassigned. `Program.cs` prints names and roles without IDs. Device changes during enumeration can make a snapshot stale. Rerun the command to refresh it.
+`AudioDeviceService` matches each default ID to the corresponding output. A missing default leaves that role unassigned. `ConsoleApp` prints names and roles without IDs. Rerun the list command to refresh a console snapshot.
 
 ## Component boundaries and planned additions
 
@@ -38,6 +38,10 @@ The console keeps two explicitly selected endpoint IDs in memory. Direct command
 
 `HotkeyService` registers three thread hotkeys with `MOD_NOREPEAT` and waits in `GetMessageW`. It performs no keyboard or device polling. Ctrl+C posts `WM_QUIT` to the owning thread so the same thread unregisters the keys in a finally block, including after partial registration failures.
 
-## Planned desktop lifetime
+## Desktop lifetime
 
-Use a WinForms application context and a per-session mutex. Route [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) messages and device events to the application thread. Keep callbacks short. Unsubscribe, unregister shortcuts and dispose owned resources on shutdown.
+The tray settings dialog revalidates endpoint IDs before saving. Shortcut changes reuse existing registrations, including when commands swap keys. New registrations are acquired before writing the JSON file. A conflict or failed write releases only new registrations. After a successful save, obsolete registrations are released and the tray menu reflects the new bindings.
+
+A named session-local mutex guards all modes except read-only listing. The console subsystem stays enabled for CLI compatibility. Tray startup detaches the process from the console and runs a WinForms application context with no main form.
+
+Tray mode targets a hidden control with [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey). Core Audio notifications schedule a refresh on the UI thread, coalescing pending events. Opening the menu also refreshes it. Exit ends the message loop, unsubscribes from device events, releases hotkeys and disposes the notification icon and menu.

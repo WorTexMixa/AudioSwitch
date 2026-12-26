@@ -6,6 +6,10 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 
 ### Added
 
+- Background tray mode with an output menu, shortcut labels, live endpoint updates and an Exit command.
+- Single-instance protection for interactive modes within each Windows session.
+- Tray settings for changing the saved pair and shortcuts without restarting, plus one-time switching to other outputs.
+
 - Global shortcuts for two user-selected outputs and a toggle in `--hotkeys` mode.
 - Persistent shortcut overrides, conflict detection and cleanup on exit.
 - Per-user JSON settings, explicit device reassignment via `--configure` and recovery from malformed settings.

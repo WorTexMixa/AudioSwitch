@@ -12,15 +12,15 @@ internal sealed record SwitchResult(bool ConsoleMatches, bool MultimediaMatches,
 
 internal static class AudioSwitchService
 {
-    public static AudioDevice? GetToggleTarget(AudioDevice first, AudioDevice second)
+    public static string? GetToggleTargetId(string first, string second)
     {
         using var audio = new CoreAudioReader();
         var currentId = audio.GetDefaultId(AudioRole.Multimedia);
-        if (currentId == first.Id)
+        if (currentId == first)
         {
             return second;
         }
-        return currentId == second.Id ? first : null;
+        return currentId == second ? first : null;
     }
 
     public static SwitchResult? SwitchTo(string id)
