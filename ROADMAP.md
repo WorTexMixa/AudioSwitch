@@ -1,0 +1,24 @@
+# Roadmap
+
+## Console prototype · 0.1.0 target
+
+- [x] 0. Inspect the development environment and evaluate Windows audio APIs.
+- [x] 1. Create the solution, document the design, build and run the console entry point.
+- [ ] 2. List active render endpoints and mark each default role. Handle an empty list without changing audio.
+- [ ] 3. Switch to an explicitly selected endpoint and verify each requested role by reading it back.
+
+## Desktop MVP
+
+- [ ] 4. Register configurable global shortcuts. Detect conflicts and release registrations on exit.
+- [ ] 5. Persist and validate assignments in local JSON. Handle missing devices and invalid settings.
+- [ ] 6. Add a single-instance tray application and device notifications.
+- [ ] 7. Add first-run device selection and shortcut editing in WinForms.
+
+## Stable release · 1.0.0 target
+
+- [ ] 8. Add optional per-user startup and switch notifications.
+- [ ] 9. Test disconnects, role changes, conflicts and recovery. Measure idle resource use.
+- [ ] 10. Build and test on GitHub Actions. Verify the self-contained x64 executable on a clean system.
+- [ ] 11. Document tested Windows versions, limitations and release checks. Obtain approval before publishing.
+
+Versions are targets. See the [changelog](CHANGELOG.md) for completed work.
