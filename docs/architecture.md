@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-The .NET 10 Windows console project takes one read-only snapshot per run. `CoreAudioReader` reads active render endpoints and default IDs through the COM declarations in `CoreAudioInterop.cs`. It releases property values and COM references before the snapshot reaches the console.
+The .NET 10 Windows console project starts with a read-only snapshot. `CoreAudioReader` reads active render endpoints and default IDs through the COM declarations in `CoreAudioInterop.cs`. It releases property values and COM references before the snapshot reaches the console.
 
 `AudioDeviceService` matches each default ID to the corresponding output. A missing default leaves that role unassigned. `Program.cs` prints names and roles without IDs. Device changes during enumeration can make a snapshot stale. Rerun the command to refresh it.
 
@@ -26,9 +26,9 @@ Store user assignments in `%LOCALAPPDATA%\AudioSwitch\settings.json`. Preserve u
 
 ## Switching risk
 
-The proposed `IPolicyConfig::SetDefaultEndpoint` call is [undocumented](https://github.com/microsoft/windows-rs/issues/1355). Isolate it in `PolicyConfigClient`. Interface availability alone does not prove switching works.
+The [undocumented](https://github.com/microsoft/windows-rs/issues/1355) `IPolicyConfig::SetDefaultEndpoint` call is isolated in `PolicyConfigClient`. Its private COM declaration reserves ten unused method slots. Recheck the interface layout before changing those slots.
 
-Recheck the target before switching. Request console and multimedia roles, adding communications only when enabled. Read back each role and report partial failures. Never report success based solely on a return code. A manually routed app may keep its own output.
+`AudioSwitchService` rechecks the selected ID against active outputs, records the communications default and requests only missing console and multimedia assignments. It reads all roles back even after a COM write failure. Changes are not atomic. The app reports partial failures without automatically choosing a replacement. A manually routed app may keep its own output.
 
 ## Lifetime
 

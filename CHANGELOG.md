@@ -10,3 +10,8 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 - Summary of the available output count and current multimedia output.
 - Windows console entry point targeting .NET 10.
 - Solution, repository conventions, development instructions and architecture notes.
+
+### Changed
+
+- The console now prompts for an output and validates its endpoint ID before switching. Use `--list` for read-only output.
+- Verify console and multimedia defaults after selection and report any change to the communications default.
