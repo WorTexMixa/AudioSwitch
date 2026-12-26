@@ -2,9 +2,9 @@
 
 A Windows utility in development for switching audio output devices with global keyboard shortcuts.
 
-**Stage 1 complete · Pre-release · No downloads yet**
+**Stage 2 complete · Pre-release · No downloads yet**
 
-The current executable prints a status message and exits. It does not read or change audio devices, register shortcuts, or run in the background.
+The console app lists active playback devices, shows the default output for each Windows audio role and exits. It does not change audio settings. Run it again to refresh the list.
 
 ## Run the development build
 
@@ -16,12 +16,23 @@ dotnet build AudioSwitch.slnx --no-restore
 dotnet run --project src/AudioSwitch --no-build
 ```
 
-Expected output
+Example output with separate call audio
 
 ```text
 AudioSwitch
-Development build. Audio switching is not available yet.
+
+Available playback devices: 2
+Current output: Speakers
+
+[1] Speakers
+    Default for: Console, Multimedia
+[2] Headset
+    Default for: Communications
 ```
+
+`Current output` shows the Windows multimedia default. If no listed device has that role, the summary shows `Unavailable`. The list still shows the console and communications defaults separately.
+
+Numbers reflect the current list order. Endpoint IDs stay in memory. With no active outputs the app prints `No active playback devices found.` and exits successfully.
 
 Windows 11 x64 is the first development target. Windows 10 compatibility remains unverified. The current project has no third-party package dependencies.
 

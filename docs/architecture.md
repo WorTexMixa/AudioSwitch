@@ -2,9 +2,11 @@
 
 ## Current implementation
 
-The solution contains one .NET 10 Windows console project. Its entry point prints a development status and exits. The first milestone keeps the console so audio behavior can be verified independently of the desktop UI.
+The .NET 10 Windows console project takes one read-only snapshot per run. `CoreAudioReader` reads active render endpoints and default IDs through the COM declarations in `CoreAudioInterop.cs`. It releases property values and COM references before the snapshot reaches the console.
 
-## Planned boundaries
+`AudioDeviceService` matches each default ID to the corresponding output. A missing default leaves that role unassigned. `Program.cs` prints names and roles without IDs. Device changes during enumeration can make a snapshot stale. Rerun the command to refresh it.
+
+## Component boundaries and planned additions
 
 | Area | Responsibility |
 | --- | --- |
