@@ -6,6 +6,9 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 
 ### Added
 
+- Global shortcuts for two user-selected outputs and a toggle in `--hotkeys` mode.
+- Session-specific shortcut overrides, conflict detection and cleanup on exit.
+
 - Read-only playback device listing with separate console, multimedia and communications defaults.
 - Summary of the available output count and current multimedia output.
 - Windows console entry point targeting .NET 10.

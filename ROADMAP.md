@@ -10,7 +10,7 @@
 
 ## Desktop MVP
 
-- [ ] 4. Register configurable global shortcuts. Detect conflicts and release registrations on exit.
+- [x] 4. Register configurable global shortcuts. Detect conflicts and release registrations on exit.
 - [ ] 5. Persist and validate assignments in local JSON. Handle missing devices and invalid settings.
 - [ ] 6. Add a single-instance tray application and device notifications.
 - [ ] 7. Add first-run device selection and shortcut editing in WinForms.

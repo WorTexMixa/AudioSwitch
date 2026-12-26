@@ -6,7 +6,7 @@ Switch the default Windows playback device from the terminal while keeping calls
 
 AudioSwitch lists active outputs and shows which ones Windows uses for console audio, media and calls. After a switch, it reads all three defaults back and reports any mismatch. Apps with a manually selected output may keep using it.
 
-There are no packaged releases yet. Global shortcuts and a tray interface are on the [roadmap](ROADMAP.md).
+Global shortcuts work while the console is open. There are no packaged releases yet. Saved settings and a tray interface are on the [roadmap](ROADMAP.md).
 
 ## Run the development build
 
@@ -59,9 +59,13 @@ Open the repository's commit history to inspect each change. In a local clone, r
 
 Development is AI-assisted. The [agent instructions](AGENTS.md) describe the workflow. The maintainer tested device selection and switching on Windows 11 x64. Windows 10 compatibility remains unverified.
 
-## Planned workflow
+## Global shortcuts
 
-Choose two playback devices on first launch. Assign a shortcut to each device and one to switch between them. The proposed defaults are configurable.
+```powershell
+dotnet run --project src/AudioSwitch -- --hotkeys
+```
+
+Enter two different device numbers when prompted. Their order determines the assignments for this session. Enter `0` to cancel setup. After registration, switch to another app and use the top-row digits. Return to the terminal and press **Ctrl+C** to stop.
 
 | Shortcut | Action |
 | --- | --- |
@@ -69,7 +73,15 @@ Choose two playback devices on first launch. Assign a shortcut to each device an
 | Ctrl + Alt + 2 | Select the second assigned output |
 | Ctrl + Alt + 3 | Toggle between the assigned outputs |
 
-Changing the communications output will be optional.
+Toggle checks the current multimedia default on every press. If it is outside the pair, choose one of the two direct shortcuts first. A disconnected target is never replaced by another device. Restart setup if its ID changes.
+
+To override all three combinations for one session, pass them in first, second, toggle order.
+
+```powershell
+dotnet run --project src/AudioSwitch -- --hotkeys Ctrl+Shift+7 Ctrl+Shift+8 Ctrl+Shift+9
+```
+
+Use Ctrl or Alt or both, optional Shift, and one letter (A–Z) or digit (0–9). Ctrl+C is reserved. If a combination is in use, registration stops and any shortcuts acquired during setup are released. Choose another combination and retry.
 
 ## Design and privacy
 

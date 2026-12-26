@@ -30,6 +30,12 @@ The [undocumented](https://github.com/microsoft/windows-rs/issues/1355) `IPolicy
 
 `AudioSwitchService` rechecks the selected ID against active outputs, records the communications default and requests only missing console and multimedia assignments. It reads all roles back even after a COM write failure. Changes are not atomic. The app reports partial failures without automatically choosing a replacement. A manually routed app may keep its own output.
 
-## Lifetime
+## Global shortcuts
+
+The console keeps two explicitly selected endpoint IDs in memory. Direct commands and toggle share the verified switch path. Toggle reads the live multimedia default and refuses to infer a target outside the pair.
+
+`HotkeyService` registers three thread hotkeys with `MOD_NOREPEAT` and waits in `GetMessageW`. It performs no keyboard or device polling. Ctrl+C posts `WM_QUIT` to the owning thread so the same thread unregisters the keys in a finally block, including after partial registration failures.
+
+## Planned desktop lifetime
 
 Use a WinForms application context and a per-session mutex. Route [RegisterHotKey](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-registerhotkey) messages and device events to the application thread. Keep callbacks short. Unsubscribe, unregister shortcuts and dispose owned resources on shutdown.
