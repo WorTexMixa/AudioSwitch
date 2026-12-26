@@ -6,6 +6,7 @@
 - [x] 1. Create the solution, document the design, build and run the console entry point.
 - [x] 2. List active render endpoints and mark each default role. Handle an empty list without changing audio.
 - [x] 3. Switch to an explicitly selected endpoint and verify each requested role by reading it back.
+- [x] 3.5. Review the local history for publication and document the prototype milestones.
 
 ## Desktop MVP
 

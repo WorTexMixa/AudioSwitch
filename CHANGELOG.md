@@ -15,3 +15,7 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 
 - The console now prompts for an output and validates its endpoint ID before switching. Use `--list` for read-only output.
 - Verify console and multimedia defaults after selection and report any change to the communications default.
+
+### Documentation
+
+- Added a guide to the first four commits and clarified the prototype's compatibility and privacy limits.
