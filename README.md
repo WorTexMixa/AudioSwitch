@@ -1,17 +1,28 @@
 # AudioSwitch
 
-Switch the default Windows playback device from the system tray, global shortcuts or the terminal. Keep calls on a separate output or switch them along with media.
+[![Windows build](https://github.com/WorTexMixa/AudioSwitch/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/WorTexMixa/AudioSwitch/actions/workflows/build.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-097a68)](LICENSE)
 
-**Desktop preview** · C# · .NET 10 · WinForms · Windows 11 x64 · [MIT](LICENSE)
+Switch between speakers and headphones with a shortcut, even while another app has focus. Keep calls on a separate output or switch them along with media.
+
+**Windows x64 preview** · C# · .NET 10 · WinForms
+
+[Download and install](docs/guide.md) · [Remove AudioSwitch](docs/guide.md#remove-audioswitch) · [Build from source](#run-the-development-build) · [Test results](docs/testing.md) · [Roadmap](ROADMAP.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark.png">
   <img src="docs/screenshots/settings-light.png" alt="AudioSwitch settings with two example outputs, their shortcuts and the toggle shortcut" width="706">
 </picture>
 
-AudioSwitch lists active outputs and shows which ones Windows uses for console audio, media and calls. After a switch, it reads all three defaults back and reports any mismatch. Apps with a manually selected output may keep using it.
+## Try it in a minute
 
-AudioSwitch remembers your device pair and shortcuts. Tray mode runs in the background without an open terminal. There are no packaged releases yet. See the [roadmap](ROADMAP.md).
+1. [Download a Windows x64 build](docs/guide.md), extract the ZIP and double-click `AudioSwitch.exe`.
+2. Choose two connected playback devices and select **Save changes**. The app stays in the system tray.
+3. Use **Ctrl + Alt + 1** for the first device, **Ctrl + Alt + 2** for the second or **Ctrl + Alt + 3** to toggle. All three shortcuts are configurable.
+
+Right-click the tray icon to try another output without changing the pair. AudioSwitch works offline, listens for Windows device events and keeps settings on this PC. It checks the default roles after each switch. Apps with a manually selected output may keep using it.
+
+**Compatibility** · Tested on Windows 11 x64. Windows 10 remains unverified. Builds are unsigned. See [known limitations](docs/guide.md#limitations).
 
 ## Run the development build
 
@@ -58,7 +69,7 @@ The [Windows build workflow](.github/workflows/build.yml) runs on pushes to main
 
 ## Run in the system tray
 
-On first launch, choose two different connected outputs and three shortcuts in the settings window. Click **Save** to start the tray app.
+On first launch, choose two different connected outputs and three shortcuts in the settings window. Click **Save changes** to start the tray app.
 
 From the repository root, launch the built application in the background.
 

@@ -7,7 +7,7 @@
     <ApplicationIcon>Resources/AudioSwitch.ico</ApplicationIcon>
     <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
     <TargetFramework>net10.0-windows</TargetFramework>
-    <Version>0.1.0-dev</Version>
+    <Version>0.1.0-preview.1</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>

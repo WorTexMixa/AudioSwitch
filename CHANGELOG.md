@@ -47,4 +47,6 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 
 ### Documentation
 
+- Added a Windows installation, demo, update and removal guide and a checklist for the first preview.
+
 - Added a guide to the first four commits and clarified the prototype's compatibility and privacy limits.
