@@ -9,6 +9,12 @@ Switch between speakers and headphones with a shortcut, even while another app h
 
 [Download and install](docs/guide.md) · [Remove AudioSwitch](docs/guide.md#remove-audioswitch) · [Build from source](#run-the-development-build) · [Test results](docs/testing.md) · [Roadmap](ROADMAP.md)
 
+### Watch AudioSwitch in action
+
+Switch between speakers and headphones using keyboard shortcuts or the system tray in this 25-second demo with English narration.
+
+https://github.com/user-attachments/assets/bf89bf30-d725-48df-b4f5-9e812ce6404a
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/settings-dark.png">
   <img src="docs/screenshots/settings-light.png" alt="AudioSwitch settings with two example outputs, their shortcuts and the toggle shortcut" width="706">
