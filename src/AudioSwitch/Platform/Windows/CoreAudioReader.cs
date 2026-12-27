@@ -9,7 +9,7 @@ internal sealed class CoreAudioReader : IDisposable
     private const uint Active = 1;
     private const uint ReadOnly = 0;
     private const int NotFound = unchecked((int)0x80070490);
-    private static readonly PropertyKey FriendlyName = new()
+    internal static readonly PropertyKey FriendlyName = new()
     {
         Format = new Guid("A45C254E-DF1C-4EFD-8020-67D146A850E0"),
         Id = 14
@@ -26,15 +26,13 @@ internal sealed class CoreAudioReader : IDisposable
             devices.GetCount(out var count);
             for (uint index = 0; index < count; index++)
             {
-                devices.Item(index, out var device);
                 try
                 {
-                    device.GetId(out var id);
-                    outputs.Add((id, ReadName(device)));
+                    ReadEndpoint(devices, index, outputs);
                 }
-                finally
+                catch (COMException error) when (IsDisconnected(error.HResult))
                 {
-                    Marshal.ReleaseComObject(device);
+                    // A device can disappear after enumeration. Keep the other outputs.
                 }
             }
         }
@@ -44,6 +42,23 @@ internal sealed class CoreAudioReader : IDisposable
         }
 
         return outputs;
+    }
+
+    internal static bool IsDisconnected(int code) =>
+        code is NotFound or unchecked((int)0x88890004); // AUDCLNT_E_DEVICE_INVALIDATED
+
+    private static void ReadEndpoint(IMMDeviceCollection devices, uint index, List<(string Id, string Name)> outputs)
+    {
+        devices.Item(index, out var device);
+        try
+        {
+            device.GetId(out var id);
+            outputs.Add((id, ReadName(device)));
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(device);
+        }
     }
 
     public string? GetDefaultId(AudioRole role)

@@ -28,15 +28,20 @@ internal sealed class SettingsService(string directory)
             return null;
         }
 
-        var settings = JsonSerializer.Deserialize<AppSettings>(json, Options);
-        if (settings is null || settings.SchemaVersion <= 0)
+        // Check the envelope before attempting to bind a potentially newer device format.
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object ||
+            !root.TryGetProperty("schemaVersion", out var version) ||
+            version.ValueKind != JsonValueKind.Number || !version.TryGetInt32(out int schema) || schema <= 0)
         {
             throw new JsonException();
         }
-        if (settings.SchemaVersion != 1)
+        if (schema != 1)
         {
             throw new InvalidDataException("Unsupported settings version. The file was left unchanged.");
         }
+        var settings = root.Deserialize<AppSettings>(Options) ?? throw new JsonException();
         if (settings.Devices is not { Length: 2 } ||
             settings.Devices.Any(device => device is null || string.IsNullOrWhiteSpace(device.Id)
                 || string.IsNullOrWhiteSpace(device.Name)) ||

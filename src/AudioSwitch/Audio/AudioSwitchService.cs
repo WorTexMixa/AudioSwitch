@@ -16,7 +16,11 @@ internal static class AudioSwitchService
     public static string? GetToggleTargetId(string first, string second)
     {
         using var audio = new CoreAudioReader();
-        var currentId = audio.GetDefaultId(AudioRole.Multimedia);
+        return GetToggleTargetId(first, second, audio.GetDefaultId(AudioRole.Multimedia));
+    }
+
+    internal static string? GetToggleTargetId(string first, string second, string? currentId)
+    {
         if (currentId == first)
         {
             return second;
@@ -27,20 +31,34 @@ internal static class AudioSwitchService
     public static SwitchResult? SwitchTo(string id, bool switchCommunications)
     {
         using var audio = new CoreAudioReader();
-        var target = audio.ReadActiveOutputs().FirstOrDefault(output => output.Id == id);
+        PolicyConfigClient? policy = null;
+        try
+        {
+            return SwitchTo(id, switchCommunications, audio.ReadActiveOutputs(), audio.GetDefaultId,
+                role => (policy ??= new PolicyConfigClient()).SetDefault(id, role));
+        }
+        finally
+        {
+            policy?.Dispose();
+        }
+    }
+
+    internal static SwitchResult? SwitchTo(string id, bool switchCommunications,
+        IReadOnlyList<(string Id, string Name)> outputs, Func<AudioRole, string?> read, Action<AudioRole> assign)
+    {
+        var target = outputs.FirstOrDefault(output => output.Id == id);
         if (target.Id is null) return null;
 
-        var communicationTarget = switchCommunications ? id : audio.GetDefaultId(AudioRole.Communications);
+        var communicationTarget = switchCommunications ? id : read(AudioRole.Communications);
         int? writeError = null;
         bool changed = false;
         try
         {
-            using var policy = new PolicyConfigClient();
             foreach (var role in Enum.GetValues<AudioRole>())
             {
                 if (role == AudioRole.Communications && !switchCommunications) continue;
-                if (audio.GetDefaultId(role) == id) continue;
-                policy.SetDefault(id, role);
+                if (read(role) == id) continue;
+                assign(role);
                 changed = true;
             }
         }
@@ -51,9 +69,9 @@ internal static class AudioSwitchService
         }
 
         return new SwitchResult(target.Name,
-            audio.GetDefaultId(AudioRole.Console) == id,
-            audio.GetDefaultId(AudioRole.Multimedia) == id,
-            audio.GetDefaultId(AudioRole.Communications) == communicationTarget,
+            read(AudioRole.Console) == id,
+            read(AudioRole.Multimedia) == id,
+            read(AudioRole.Communications) == communicationTarget,
             changed, writeError);
     }
 }

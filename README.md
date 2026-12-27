@@ -19,11 +19,12 @@ Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) on 
 
 ```powershell
 dotnet restore AudioSwitch.slnx
-dotnet build AudioSwitch.slnx --no-restore
+dotnet build AudioSwitch.slnx --no-restore -warnaserror
+dotnet test AudioSwitch.slnx --no-build
 dotnet run --project src/AudioSwitch --no-build -- --list
 ```
 
-The `--list` option only reads the current configuration. Example with separate call audio
+The [test suite](docs/testing.md) uses simulated endpoints and temporary settings. The `--list` option only reads the current configuration. Example with separate call audio
 
 ```text
 AudioSwitch

@@ -149,7 +149,6 @@ internal sealed class TrayContext : ApplicationContext
             window.BeginInvoke(() =>
             {
                 Interlocked.Exchange(ref pending, 0);
-                editor?.RefreshDevices();
                 RefreshOutputs();
             });
         }
@@ -161,27 +160,16 @@ internal sealed class TrayContext : ApplicationContext
 
     private void RefreshOutputs()
     {
-        if (settings is null) return;
+        if (settings is null)
+        {
+            editor?.RefreshDevices();
+            return;
+        }
         try
         {
             var devices = AudioDeviceService.GetActiveOutputs();
-            if (!other.DropDown.Visible)
-            {
-                while (other.DropDownItems.Count > 0)
-                {
-                    other.DropDownItems[0].Dispose();
-                }
-                foreach (var device in devices.Where(d => !settings.Devices.Any(b => b.Id == d.Id)))
-                {
-                    var item = new ToolStripMenuItem(Escape(device.Name))
-                    {
-                        Checked = device.DefaultRoles.Contains(AudioRole.Multimedia)
-                    };
-                    item.Click += (_, _) => Activate(0, device.Id);
-                    other.DropDownItems.Add(item);
-                }
-                other.Enabled = other.DropDownItems.Count > 0;
-            }
+            editor?.RefreshDevices(devices);
+            if (!other.DropDown.Visible) UpdateOtherOutputs(devices, settings);
             var active = devices.FirstOrDefault(d => d.DefaultRoles.Contains(AudioRole.Multimedia));
             string name = active?.Name ?? "Unavailable";
             current.Text = $"Current: {Escape(name)}";
@@ -199,6 +187,7 @@ internal sealed class TrayContext : ApplicationContext
         }
         catch (Exception error) when (IsAudioError(error))
         {
+            editor?.ShowAudioUnavailable();
             icon.Text = "AudioSwitch — Audio unavailable";
             current.Text = "Audio unavailable";
             foreach (var item in outputs)
@@ -207,6 +196,33 @@ internal sealed class TrayContext : ApplicationContext
             }
             other.Enabled = toggle.Enabled = false;
         }
+    }
+
+    private void UpdateOtherOutputs(IReadOnlyList<AudioDevice> devices, AppSettings assigned)
+    {
+        var items = other.DropDownItems;
+        int index = 0;
+        foreach (var device in devices)
+        {
+            if (device.Id == assigned.Devices[0].Id || device.Id == assigned.Devices[1].Id) continue;
+            if (index == items.Count)
+            {
+                var added = new ToolStripMenuItem();
+                added.Click += SelectOtherOutput;
+                items.Add(added);
+            }
+            var item = (ToolStripMenuItem)items[index++];
+            item.Tag = device.Id;
+            item.Text = Escape(device.Name);
+            item.Checked = device.DefaultRoles.Contains(AudioRole.Multimedia);
+        }
+        while (items.Count > index) items[items.Count - 1].Dispose();
+        other.Enabled = index > 0;
+    }
+
+    private void SelectOtherOutput(object? sender, EventArgs args)
+    {
+        if (sender is ToolStripMenuItem { Tag: string id }) Activate(0, id);
     }
 
     private void Activate(int index, string? explicitId = null)

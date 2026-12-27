@@ -6,6 +6,8 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 
 ### Added
 
+- Automated regression tests for output selection, role verification, shortcuts and settings recovery.
+
 - Optional tray startup at Windows sign-in for the current user.
 - Configurable notifications for verified output changes in tray mode.
 - Optional switching and verification of the communications playback role in tray and console modes.
@@ -28,9 +30,14 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 
 ### Fixed
 
+- Check the settings version before reading device records to protect files written by newer versions.
+- Keep other outputs available when a device disappears during enumeration.
+
 - Prevented stale text and button fragments from appearing behind settings switches and rounded button corners during repainting.
 
 ### Changed
+
+- Share a single device snapshot between the tray and settings on audio events, reuse menu items and filter unrelated property changes.
 
 - The console now prompts for an output and validates its endpoint ID before switching. Use `--list` for read-only output.
 - Verify console and multimedia defaults after selection and report any change to the communications default.

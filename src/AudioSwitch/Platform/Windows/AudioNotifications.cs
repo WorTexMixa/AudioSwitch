@@ -43,7 +43,17 @@ internal sealed class AudioNotifications : IMMNotificationClient, IDisposable
             changed();
         }
     }
-    public void OnPropertyValueChanged(nint id, PropertyKey key) => changed();
+    public void OnPropertyValueChanged(nint id, PropertyKey key)
+    {
+        // Only names are displayed. State and default changes have dedicated callbacks.
+        if (IsDisplayProperty(key)) changed();
+    }
+
+    internal static bool IsDisplayProperty(PropertyKey key)
+    {
+        var name = CoreAudioReader.FriendlyName;
+        return key.Id == name.Id && key.Format == name.Format;
+    }
 
     public void Dispose()
     {

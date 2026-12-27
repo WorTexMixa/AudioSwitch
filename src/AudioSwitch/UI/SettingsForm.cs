@@ -278,36 +278,48 @@ internal sealed class SettingsForm : Form
         choices.Show(pickers[index], new Point(0, pickers[index].Height));
     }
 
-    public IReadOnlyList<AudioDevice> RefreshDevices()
+    public IReadOnlyList<AudioDevice> RefreshDevices(IReadOnlyList<AudioDevice>? snapshot = null)
     {
+        IReadOnlyList<AudioDevice> devices;
         try
         {
-            var devices = AudioDeviceService.GetActiveOutputs();
-            var active = devices.FirstOrDefault(d => d.DefaultRoles.Contains(AudioRole.Multimedia));
-            current.Text = $"Current output: {active?.Name ?? "Unavailable"}";
-            for (int i = 0; i < 2; i++)
-            {
-                var selected = selection[i];
-                var device = devices.FirstOrDefault(d => d.Id == selected?.Id);
-                pickers[i].Text = device?.Name ?? selected?.Name ?? "Choose an output";
-                pickers[i].AccessibleName = $"Output {i + 1}: {pickers[i].Text}";
-                tips.SetToolTip(pickers[i], pickers[i].Text);
-                bool isActive = device is not null && device.Id == active?.Id;
-                states[i].Text = selected is null ? "" : device is null ? "Offline" : isActive ? "●  Current" : "Connected";
-                states[i].ForeColor = device is null ? palette.Error : isActive ? palette.Active : palette.Muted;
-            }
-            if (recording < 0)
-            {
-                if (devices.Count < 2) Report("Connect two outputs and refresh the list.");
-                else Report(Hint, false);
-            }
-            return devices;
+            devices = snapshot ?? AudioDeviceService.GetActiveOutputs();
         }
         catch (Exception error) when (error is COMException or InvalidCastException or UnauthorizedAccessException)
         {
-            Report("Cannot read audio devices. Check Windows Audio and try again.");
+            ShowAudioUnavailable();
             return [];
         }
+        DisplayDevices(devices);
+        return devices;
+    }
+
+    private void DisplayDevices(IReadOnlyList<AudioDevice> devices)
+    {
+        var active = devices.FirstOrDefault(d => d.DefaultRoles.Contains(AudioRole.Multimedia));
+        current.Text = $"Current output: {active?.Name ?? "Unavailable"}";
+        for (int i = 0; i < 2; i++)
+        {
+            var selected = selection[i];
+            var device = devices.FirstOrDefault(d => d.Id == selected?.Id);
+            pickers[i].Text = device?.Name ?? selected?.Name ?? "Choose an output";
+            pickers[i].AccessibleName = $"Output {i + 1}: {pickers[i].Text}";
+            tips.SetToolTip(pickers[i], pickers[i].Text);
+            bool isActive = device is not null && device.Id == active?.Id;
+            states[i].Text = selected is null ? "" : device is null ? "Offline" : isActive ? "●  Current" : "Connected";
+            states[i].ForeColor = device is null ? palette.Error : isActive ? palette.Active : palette.Muted;
+        }
+        if (recording < 0)
+        {
+            if (devices.Count < 2) Report("Connect two outputs and refresh the list.");
+            else Report(Hint, false);
+        }
+    }
+
+    public void ShowAudioUnavailable()
+    {
+        DisplayDevices([]);
+        Report("Cannot read audio devices. Check Windows Audio and try again.");
     }
 
     private void Report(string text, bool error = true)

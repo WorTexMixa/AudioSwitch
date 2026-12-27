@@ -2,4 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/AudioSwitch/AudioSwitch.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AudioSwitch.Tests/AudioSwitch.Tests.csproj" />
+  </Folder>
 </Solution>
