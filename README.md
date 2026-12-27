@@ -42,6 +42,20 @@ Current output: Speakers
 
 Numbers reflect the current list order. The list command never saves endpoint IDs. With no active outputs the app prints `No active playback devices found.` and exits successfully.
 
+## Standalone Windows x64 build
+
+With the .NET 10 SDK installed, run this from the repository root in PowerShell.
+
+```powershell
+dotnet publish src/AudioSwitch/AudioSwitch.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -warnaserror -o artifacts/win-x64
+./artifacts/win-x64/AudioSwitch.exe --version
+./artifacts/win-x64/AudioSwitch.exe --list
+```
+
+Copy just `AudioSwitch.exe` to a stable folder before enabling startup. The executable includes the .NET runtime. Double-click it in Explorer to start tray mode. Settings remain in the current user's local application data.
+
+The [Windows build workflow](.github/workflows/build.yml) runs on pushes to main, pull requests targeting main and manual dispatch. It builds Release, runs the tests and checks that the standalone executable can print its version without audio hardware. After a successful run, open **Actions → Windows build → run → Artifacts** and download `AudioSwitch-win-x64`. Extract the ZIP before use. These unsigned development builds expire after 14 days. Releases require separate approval.
+
 ## Run in the system tray
 
 On first launch, choose two different connected outputs and three shortcuts in the settings window. Click **Save** to start the tray app.

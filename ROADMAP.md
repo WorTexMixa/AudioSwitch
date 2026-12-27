@@ -22,7 +22,8 @@
 - [x] 8.1. Correct settings repaint artifacts in the live WinForms window.
 - [x] 9. Review switching and recovery, automate regression tests, measure idle usage and reduce tray refresh allocations.
 - [ ] 9.1. Complete the [Windows checklist](docs/testing.md) for sign-in, notifications, physical disconnects, mixed DPI, role changes and shortcut conflicts.
-- [ ] 10. Build and test on GitHub Actions. Verify the self-contained x64 executable on a clean system.
+- [x] 10. Configure Windows CI and validate the Release build, tests and self-contained x64 executable locally.
+- [ ] 10.1. Verify the first hosted run and test its artifact on a clean Windows x64 machine without .NET 10.
 - [ ] 11. Document tested Windows versions, limitations and release checks. Obtain approval before publishing.
 
 Versions are targets. See the [changelog](CHANGELOG.md) for completed work.

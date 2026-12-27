@@ -16,7 +16,7 @@ internal static class ConsoleApp
         Console.WriteLine("AudioSwitch");
         if (args is not ([] or ["--list"] or ["--hotkeys" or "--configure"] or ["--hotkeys" or "--configure", _, _, _]))
         {
-            Console.Error.WriteLine("Usage: AudioSwitch [--tray | --list | (--hotkeys | --configure) [first second toggle]]");
+            Console.Error.WriteLine("Usage: AudioSwitch [--version | --tray | --list | (--hotkeys | --configure) [first second toggle]]");
             return 2;
         }
 

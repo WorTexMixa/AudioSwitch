@@ -6,6 +6,9 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 
 ### Added
 
+- Windows CI for Release builds, automated tests and a downloadable single-file Windows x64 executable.
+- A read-only `--version` command that works without audio devices or a running audio service.
+
 - Automated regression tests for output selection, role verification, shortcuts and settings recovery.
 
 - Optional tray startup at Windows sign-in for the current user.

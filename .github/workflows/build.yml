@@ -1,0 +1,61 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore AudioSwitch.slnx
+
+      - name: Build
+        run: dotnet build AudioSwitch.slnx -c Release --no-restore -warnaserror
+
+      - name: Test
+        run: dotnet test AudioSwitch.slnx -c Release --no-build
+
+      - name: Publish standalone executable
+        run: >-
+          dotnet publish src/AudioSwitch/AudioSwitch.csproj -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:DebugType=None -warnaserror -o artifacts/win-x64
+
+      - name: Check single-file startup
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem artifacts/win-x64 -Force)
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'AudioSwitch.exe') {
+            throw 'Expected exactly one AudioSwitch.exe'
+          }
+          $version = & ./artifacts/win-x64/AudioSwitch.exe --version
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^AudioSwitch [0-9]+\.') {
+            throw 'The standalone executable failed its startup check'
+          }
+          Write-Output $version
+
+      - name: Upload Windows x64 build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AudioSwitch-win-x64
+          path: artifacts/win-x64/AudioSwitch.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

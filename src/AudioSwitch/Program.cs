@@ -13,6 +13,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args is ["--version"])
+        {
+            Console.WriteLine($"AudioSwitch {Application.ProductVersion}");
+            return 0;
+        }
+
         if (args is ["--list"])
         {
             return ConsoleApp.Run(args);

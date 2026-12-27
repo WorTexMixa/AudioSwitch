@@ -33,6 +33,15 @@ A separate 60-second idle sample used a hidden tray context with Windows audio c
 
 ## Windows checklist
 
+### Standalone build
+
+1. Follow the [standalone build instructions](../README.md#standalone-windows-x64-build). Confirm the output folder contains only `AudioSwitch.exe`.
+2. After the first hosted build, download its artifact and extract it on a clean Windows x64 machine without .NET 10. Disconnect from the network.
+3. Run `.\AudioSwitch.exe --version` and confirm a successful exit without a runtime installation prompt. Run `.\AudioSwitch.exe --list` with Windows Audio enabled.
+4. Start the executable from Explorer. Check the first-run settings, tray icon and clean exit.
+
+### Interactive checks
+
 Use a safe volume and record the original defaults and preferences before testing. Restore them afterwards. Keep private settings and endpoint IDs out of reports.
 
 - [ ] Launch twice. Verify one tray icon and one active set of shortcuts. Exit and confirm another launch can reclaim the shortcuts.
