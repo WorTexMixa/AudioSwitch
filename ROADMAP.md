@@ -23,7 +23,8 @@
 - [x] 9. Review switching and recovery, automate regression tests, measure idle usage and reduce tray refresh allocations.
 - [ ] 9.1. Complete the [Windows checklist](docs/testing.md) for sign-in, notifications, physical disconnects, mixed DPI, role changes and shortcut conflicts.
 - [x] 10. Configure Windows CI and validate the Release build, tests and self-contained x64 executable locally.
-- [ ] 10.1. Verify the first hosted run and test its artifact on a clean Windows x64 machine without .NET 10.
+- [x] 10.1. Verify [Windows build #1](https://github.com/WorTexMixa/AudioSwitch/actions/runs/52089219266), download the artifact, verify its digest and run the packaged executable.
+- [ ] 10.2. Confirm the hosted artifact runs offline on a clean Windows x64 machine without .NET 10.
 - [ ] 11. Document tested Windows versions, limitations and release checks. Obtain approval before publishing.
 
 Versions are targets. See the [changelog](CHANGELOG.md) for completed work.

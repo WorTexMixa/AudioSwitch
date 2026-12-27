@@ -33,6 +33,12 @@ A separate 60-second idle sample used a hidden tray context with Windows audio c
 
 ## Windows checklist
 
+### First hosted build
+
+[Windows build #1](https://github.com/WorTexMixa/AudioSwitch/actions/runs/52089219266) ran on push for commit `1db1ef8`. Release built with zero warnings and errors. All 41 tests passed. The downloaded ZIP matched the SHA-256 digest in the job log and contained only `AudioSwitch.exe`. On the development PC, `--version` reported the expected commit and `--list` succeeded.
+
+The maintainer also ran a locally published executable on another PC. Its installed runtimes and offline status were not verified. Repeat the checks below with the hosted artifact before release.
+
 ### Standalone build
 
 1. Follow the [standalone build instructions](../README.md#standalone-windows-x64-build). Confirm the output folder contains only `AudioSwitch.exe`.
