@@ -1,8 +1,12 @@
 # Changelog
 
-This project follows [Semantic Versioning](https://semver.org/). No versions have been released.
+This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.1.0-preview.1](https://github.com/WorTexMixa/AudioSwitch/releases/tag/v0.1.0-preview.1) - 2026-12-27
+
+First Windows x64 pre-release. The download includes the standalone executable, user guide and license files. A SHA-256 checksum is available alongside the ZIP.
 
 ### Added
 

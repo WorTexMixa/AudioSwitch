@@ -26,6 +26,6 @@
 - [x] 10.1. Verify [Windows build #1](https://github.com/WorTexMixa/AudioSwitch/actions/runs/52089219266), download the artifact, verify its digest and run the packaged executable.
 - [ ] 10.2. Confirm the hosted artifact runs offline on a clean Windows x64 machine without .NET 10.
 - [x] 11. Document compatibility, installation, removal and the first preview release process.
-- [ ] 11.1. Complete the [release checks](docs/release.md) and obtain explicit approval before tagging or publishing.
+- [x] 11.1. Publish [v0.1.0-preview.1](https://github.com/WorTexMixa/AudioSwitch/releases/tag/v0.1.0-preview.1) with maintainer approval and verify the public downloads, checksum and executable.
 
 Versions are targets. See the [changelog](CHANGELOG.md) for completed work.
