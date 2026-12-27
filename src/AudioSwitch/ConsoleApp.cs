@@ -56,7 +56,22 @@ internal static class ConsoleApp
             }
 
             var target = Choose(devices, "Select a playback device");
-            return target is null ? 0 : Switch(target);
+            if (target is null) return 0;
+            bool includeCalls = false;
+            try
+            {
+                var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                if (!string.IsNullOrEmpty(root))
+                {
+                    var store = new SettingsService(Path.Combine(root, "AudioSwitch"));
+                    includeCalls = store.Load()?.SwitchCommunicationsDevice ?? false;
+                }
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                Console.Error.WriteLine("Cannot read preferences. The communications device will be left unchanged.");
+            }
+            return Switch(target, includeCalls);
         }
         catch (Exception error) when (IsAudioError(error))
         {
@@ -175,7 +190,13 @@ internal static class ConsoleApp
             var settings = new AppSettings(1, [
                 new DeviceBinding(first.Id, first.Name, keys[0].ToString()),
                 new DeviceBinding(second.Id, second.Name, keys[1].ToString())
-            ], keys[2].ToString()) { Theme = saved?.Theme ?? "System" };
+            ], keys[2].ToString())
+            {
+                Theme = saved?.Theme ?? "System",
+                StartWithWindows = saved?.StartWithWindows ?? false,
+                ShowNotifications = saved?.ShowNotifications ?? true,
+                SwitchCommunicationsDevice = saved?.SwitchCommunicationsDevice ?? false
+            };
             try
             {
                 store.Save(settings, invalid);
@@ -204,7 +225,7 @@ internal static class ConsoleApp
                     Console.WriteLine($"Select {keys[0]} or {keys[1]} first. The current output is outside the pair.");
                     return;
                 }
-                Switch(target);
+                Switch(target, saved?.SwitchCommunicationsDevice ?? false);
             }
             catch (Exception error) when (IsAudioError(error))
             {
@@ -223,9 +244,9 @@ internal static class ConsoleApp
         return 1;
     }
 
-    static int Switch(AudioDevice target)
+    static int Switch(AudioDevice target, bool includeCalls)
     {
-        var result = AudioSwitchService.SwitchTo(target.Id);
+        var result = AudioSwitchService.SwitchTo(target.Id, includeCalls);
         if (result is null)
         {
             Console.Error.WriteLine("The selected device is no longer active. Refresh the list and try again.");
@@ -234,7 +255,8 @@ internal static class ConsoleApp
 
         Console.WriteLine($"Console: {(result.ConsoleMatches ? "verified" : "mismatch")}");
         Console.WriteLine($"Multimedia: {(result.MultimediaMatches ? "verified" : "mismatch")}");
-        Console.WriteLine($"Communications: {(result.CommunicationsUnchanged ? "unchanged" : "changed")}");
+        var callStatus = result.CommunicationsMatches ? (includeCalls ? "verified" : "unchanged") : "mismatch";
+        Console.WriteLine($"Communications: {callStatus}");
         if (result.WriteError is int code)
         {
             Console.Error.WriteLine($"Windows audio policy request failed (0x{code:X8}).");

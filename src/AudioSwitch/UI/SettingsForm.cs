@@ -16,6 +16,10 @@ internal sealed class SettingsForm : Form
     private readonly SettingsButton[] pickers = new SettingsButton[2];
     private readonly SettingsButton[] recorders = new SettingsButton[3];
     private readonly Label[] states = new Label[2];
+    private readonly SettingsToggle startup = new();
+    private readonly SettingsToggle notifications = new();
+    private readonly SettingsToggle communications = new();
+    private readonly AppSettings? original;
     private readonly Label current;
     private readonly Label status;
     private readonly SettingsButton theme;
@@ -30,9 +34,10 @@ internal sealed class SettingsForm : Form
     private int recording = -1;
     private const string Hint = "Click a shortcut and press a new combination. Esc cancels recording.";
 
-    public SettingsForm(AppSettings? settings, Action<AppSettings> apply)
+    public SettingsForm(AppSettings? settings, Action<AppSettings> apply, bool? startupEnabled)
     {
         this.apply = apply;
+        original = settings;
         mode = settings?.Theme is "Light" or "Dark" ? settings.Theme : "System";
         palette = Appearance.Resolve(mode);
         shortcuts = settings?.Shortcuts() ?? Shortcut.ParseSet(["Ctrl+Alt+1", "Ctrl+Alt+2", "Ctrl+Alt+3"])!;
@@ -45,7 +50,7 @@ internal sealed class SettingsForm : Form
         Font = bodyFont;
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(706, 496);
+        ClientSize = new Size(706, 630);
         AutoScroll = true;
 
         Caption("Audio outputs", 24, 14, 385, 38, titleFont);
@@ -84,10 +89,17 @@ internal sealed class SettingsForm : Form
             DrawShortcut(i);
         }
 
-        status = Caption(Hint, 25, 397, 655, 41);
-        var cancel = ButtonAt("Cancel", 410, 441, 112);
+        AddToggle(startup, "Start with Windows", 405, startupEnabled ?? settings?.StartWithWindows ?? false);
+        startup.Enabled = startupEnabled.HasValue;
+        AddToggle(notifications, "Show notifications after switching", 442, settings?.ShowNotifications ?? true);
+        AddToggle(communications, "Also switch the default communications output", 479, settings?.SwitchCommunicationsDevice ?? false);
+        tips.SetToolTip(startup, "Launch AudioSwitch in the tray when you sign in.");
+        tips.SetToolTip(communications, "Applies on the next switch. Microphones and app-specific outputs are unchanged.");
+
+        status = Caption(Hint, 25, 531, 655, 41);
+        var cancel = ButtonAt("Cancel", 410, 575, 112);
         cancel.DialogResult = DialogResult.Cancel;
-        var save = ButtonAt("Save changes", 530, 441, 152, primary: true);
+        var save = ButtonAt("Save changes", 530, 575, 152, primary: true);
         save.Click += (_, _) => Save();
         AcceptButton = save;
         CancelButton = cancel;
@@ -95,6 +107,15 @@ internal sealed class SettingsForm : Form
         ApplyTheme();
         RefreshDevices();
         ResumeLayout(true);
+    }
+
+    private void AddToggle(SettingsToggle toggle, string label, int y, bool value)
+    {
+        toggle.Text = label;
+        toggle.Checked = value;
+        toggle.TabIndex = Controls.Count;
+        toggle.SetBounds(40, y, 626, 34);
+        Controls.Add(toggle);
     }
 
     private Label Caption(string text, int x, int y, int width, int height, Font? font = null)
@@ -123,6 +144,13 @@ internal sealed class SettingsForm : Form
         using var surface = new SolidBrush(palette.Surface);
         using var border = new Pen(palette.Border);
         int radius = LogicalToDeviceUnits(9);
+        using var options = new GraphicsPath();
+        var bounds = new Rectangle(LogicalToDeviceUnits(24), LogicalToDeviceUnits(397),
+            LogicalToDeviceUnits(658), LogicalToDeviceUnits(123));
+        bounds.Offset(AutoScrollPosition);
+        options.AddRoundedRectangle(bounds, new Size(radius, radius));
+        g.FillPath(surface, options);
+        g.DrawPath(border, options);
         for (int i = 0; i < 3; i++)
         {
             using var card = new GraphicsPath();
@@ -169,9 +197,15 @@ internal sealed class SettingsForm : Form
         ForeColor = palette.Text;
         theme.Text = mode;
         theme.AccessibleName = $"Theme: {mode}";
+        foreach (var toggle in Controls.OfType<SettingsToggle>())
+        {
+            toggle.Palette = palette;
+        }
         foreach (var button in Controls.OfType<SettingsButton>())
         {
             button.Palette = palette;
+            button.BackColor = pickers.Contains(button) || recorders.Contains(button)
+                ? palette.Surface : palette.Canvas;
         }
         foreach (var label in Controls.OfType<Label>())
         {
@@ -344,10 +378,12 @@ internal sealed class SettingsForm : Form
     private void Save()
     {
         var active = RefreshDevices();
-        if (active.Count < 2) return;
+        // Allow preference changes even when an existing device is temporarily disconnected.
+        bool samePair = original is not null && selection[0]?.Id == original.Devices[0].Id
+            && selection[1]?.Id == original.Devices[1].Id;
         var first = active.FirstOrDefault(d => d.Id == selection[0]?.Id);
         var second = active.FirstOrDefault(d => d.Id == selection[1]?.Id);
-        if (first is null || second is null || first.Id == second.Id)
+        if (!samePair && (first is null || second is null || first.Id == second.Id))
         {
             Report("Select two different connected outputs.");
             return;
@@ -360,16 +396,26 @@ internal sealed class SettingsForm : Form
         try
         {
             apply(new AppSettings(1, [
-                new DeviceBinding(first.Id, first.Name, shortcuts[0].ToString()),
-                new DeviceBinding(second.Id, second.Name, shortcuts[1].ToString())
-            ], shortcuts[2].ToString()) { Theme = mode });
+                selection[0]! with { Name = first?.Name ?? selection[0]!.Name, Hotkey = shortcuts[0].ToString() },
+                selection[1]! with { Name = second?.Name ?? selection[1]!.Name, Hotkey = shortcuts[1].ToString() }
+            ], shortcuts[2].ToString())
+            {
+                Theme = mode,
+                StartWithWindows = startup.Checked,
+                ShowNotifications = notifications.Checked,
+                SwitchCommunicationsDevice = communications.Checked
+            });
             DialogResult = DialogResult.OK;
         }
         catch (Win32Exception error)
         {
             Report(error.Message);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (InvalidDataException error)
+        {
+            Report(error.Message);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             Report("Cannot save settings. Previous assignments are still active.");
         }

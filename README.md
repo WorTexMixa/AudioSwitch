@@ -1,6 +1,6 @@
 # AudioSwitch
 
-Switch the default Windows playback device from the system tray, global shortcuts or the terminal while keeping calls on their current output.
+Switch the default Windows playback device from the system tray, global shortcuts or the terminal. Keep calls on a separate output or switch them along with media.
 
 **Desktop preview** · C# · .NET 10 · WinForms · Windows 11 x64 · [MIT](LICENSE)
 
@@ -60,6 +60,20 @@ Look for the turquoise waveform in the notification area or its overflow menu. H
 
 Only one controlling instance can run per Windows session. The read-only `--list` command remains available. Exit the tray app before rebuilding or using an interactive console mode.
 
+## Preferences
+
+Open **Settings…** from the tray and choose **Save changes** to apply these options.
+
+| Option | Default | Behavior |
+| --- | --- | --- |
+| Start with Windows | Off | Starts this copy of AudioSwitch in tray mode when the current user signs in. |
+| Show notifications after switching | On | Requests a Windows notification after a verified change from the tray or its hotkeys. Warnings still appear when this is off. |
+| Also switch the default communications output | Off | Includes the Windows communications playback role on the next switch. Microphones are never changed. |
+
+Enable startup from the copy you plan to keep. Before moving the executable, turn startup off and save. Enable it again from the new location. Windows startup policies and notification settings can delay or suppress these actions.
+
+The communications preference applies to tray actions, hotkeys and terminal selection. Turning it off preserves the current communications output on future switches. It does not restore an earlier assignment. Voice apps such as Discord may keep using a manually selected device. Choose the appropriate Windows default in the app to follow system changes.
+
 ## Switch outputs from the terminal
 
 ```powershell
@@ -115,7 +129,7 @@ To select both devices again from the terminal, stop the running instance and ru
 dotnet run --project src/AudioSwitch -- --configure
 ```
 
-This keeps your current shortcuts unless you supply three new ones. Setup starts hotkey mode and saves only after all registrations succeed. A conflict or cancellation leaves the previous file intact. The single-switch and `--list` modes do not use this file.
+This keeps your current shortcuts unless you supply three new ones. Setup starts hotkey mode and saves only after all registrations succeed. A conflict or cancellation leaves the previous file intact. Single-switch mode reads the communications preference. The `--list` command ignores the file.
 
 If an endpoint is unavailable, reconnect it and restart or explicitly reassign the pair. Names and list positions never substitute for IDs. If the JSON is malformed, completing setup preserves the old file as a uniquely named backup. Unsupported schema versions are left untouched.
 

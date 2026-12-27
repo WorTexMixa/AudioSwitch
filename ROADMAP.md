@@ -18,8 +18,9 @@
 
 ## Stable release · 1.0.0 target
 
-- [ ] 8. Add optional per-user startup and switch notifications.
-- [ ] 9. Test physical disconnects, mixed-DPI monitors, role changes, conflicts and recovery. Measure idle resource use.
+- [x] 8. Add per-user startup, switch notifications and optional communications output switching.
+- [x] 8.1. Correct settings repaint artifacts in the live WinForms window.
+- [ ] 9. Test sign-in, notification delivery, physical disconnects, mixed-DPI monitors, role changes, conflicts and recovery. Measure idle resource use.
 - [ ] 10. Build and test on GitHub Actions. Verify the self-contained x64 executable on a clean system.
 - [ ] 11. Document tested Windows versions, limitations and release checks. Obtain approval before publishing.
 

@@ -19,6 +19,8 @@ internal sealed class TrayContext : ApplicationContext
     private readonly ToolStripMenuItem toggle = new("Toggle outputs");
     private readonly ToolStripMenuItem other = new("Other outputs");
     private readonly SettingsService store;
+    private readonly StartupService startup = new();
+    private bool? startupAtOpen;
     private readonly HotkeyService.Registration registration;
     private AppSettings? settings;
     private SettingsForm? editor;
@@ -98,7 +100,10 @@ internal sealed class TrayContext : ApplicationContext
         {
             if (persist)
             {
-                store.Save(next, false);
+                if (startupAtOpen is bool original && original != next.StartWithWindows)
+                    startup.Save(next.StartWithWindows, () => store.Save(next, false));
+                else
+                    store.Save(next, false);
             }
         });
         settings = next;
@@ -112,7 +117,15 @@ internal sealed class TrayContext : ApplicationContext
         if (IsEditing) return false;
         try
         {
-            using var form = new SettingsForm(settings, next => Apply(next, true)) { Icon = artwork };
+            try
+            {
+                startupAtOpen = startup.IsEnabled();
+            }
+            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                startupAtOpen = null;
+            }
+            using var form = new SettingsForm(settings, next => Apply(next, true), startupAtOpen) { Icon = artwork };
             editor = form;
             if (form.ShowDialog() != DialogResult.OK) return false;
             RefreshOutputs();
@@ -211,7 +224,7 @@ internal sealed class TrayContext : ApplicationContext
                 Warn("Choose one of the assigned outputs before toggling.");
                 return;
             }
-            var result = AudioSwitchService.SwitchTo(id);
+            var result = AudioSwitchService.SwitchTo(id, settings.SwitchCommunicationsDevice);
             if (result is null)
             {
                 Warn("Output unavailable. Reconnect it or choose another device in Settings.");
@@ -219,6 +232,11 @@ internal sealed class TrayContext : ApplicationContext
             else if (!result.Success)
             {
                 Warn("Switch incomplete. Check the Windows output settings.");
+            }
+            else if (result.ShouldNotify(settings.ShowNotifications))
+            {
+                string title = settings.SwitchCommunicationsDevice ? "Playback and calls" : "Playback output";
+                icon.ShowBalloonTip(2500, title, result.Name, ToolTipIcon.Info);
             }
         }
         catch (Exception error) when (IsAudioError(error))

@@ -21,6 +21,7 @@ internal sealed class SettingsButton : Button
     {
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
+        SetStyle(ControlStyles.Opaque, true);
         UseMnemonic = false;
         DoubleBuffered = true;
         Cursor = Cursors.Hand;
@@ -30,6 +31,8 @@ internal sealed class SettingsButton : Button
     {
         var p = Palette;
         var g = e.Graphics;
+        // Paint the entire buffer, including pixels outside the rounded border.
+        g.Clear(BackColor);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         int ScaleValue(int value) => LogicalToDeviceUnits(value);
         bool hover = ClientRectangle.Contains(PointToClient(MousePosition));

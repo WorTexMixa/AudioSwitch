@@ -30,7 +30,13 @@ After registration succeeds, the app writes a temporary file in the same directo
 
 The [undocumented](https://github.com/microsoft/windows-rs/issues/1355) `IPolicyConfig::SetDefaultEndpoint` call is isolated in `PolicyConfigClient`. Its private COM declaration reserves ten unused method slots. Recheck the interface layout before changing those slots.
 
-`AudioSwitchService` rechecks the selected ID against active outputs, records the communications default and requests only missing console and multimedia assignments. It reads all roles back even after a COM write failure. Changes are not atomic. The app reports partial failures without automatically choosing a replacement. A manually routed app may keep its own output.
+`AudioSwitchService` rechecks the selected ID against active outputs and writes only roles that need a change. By default, it verifies that the communications output stays unchanged. With `switchCommunicationsDevice` enabled, it requests and verifies the selected ID for all three playback roles. It reads all roles back even after a COM write failure. Changes are not atomic. The app reports partial failures without automatically choosing a replacement. A manually routed app may keep its own output.
+
+## Sign-in and notifications
+
+`StartupService` reads the current user's [Run entry](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys) when the editor opens. Only changing the switch and saving writes or removes the AudioSwitch value. The command quotes the executable path and passes `--tray`. If JSON persistence fails, the service attempts to restore the previous registration. A separate Windows startup policy can still block execution.
+
+Version 1 JSON stores `startWithWindows`, `showNotifications` and `switchCommunicationsDevice`. Older files default to false, true and false respectively. Loading a file never enables startup by itself. Successful switches request a tray notification only if at least one role changed. The Windows shell controls delivery. Errors remain separate from success notifications.
 
 ## Global shortcuts
 

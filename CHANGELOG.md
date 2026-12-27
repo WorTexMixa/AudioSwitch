@@ -6,6 +6,10 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 
 ### Added
 
+- Optional tray startup at Windows sign-in for the current user.
+- Configurable notifications for verified output changes in tray mode.
+- Optional switching and verification of the communications playback role in tray and console modes.
+
 - Windows 11-style settings with system, light and dark themes, live device status and keyboard shortcut recording.
 - Per-monitor DPI awareness and a multi-resolution application icon.
 
@@ -21,6 +25,10 @@ This project follows [Semantic Versioning](https://semver.org/). No versions hav
 - Summary of the available output count and current multimedia output.
 - Windows console entry point targeting .NET 10.
 - Solution, repository conventions, development instructions and architecture notes.
+
+### Fixed
+
+- Prevented stale text and button fragments from appearing behind settings switches and rounded button corners during repainting.
 
 ### Changed
 

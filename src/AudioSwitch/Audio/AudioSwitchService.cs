@@ -4,10 +4,11 @@ using AudioSwitch.Platform.Windows;
 
 namespace AudioSwitch.Audio;
 
-internal sealed record SwitchResult(bool ConsoleMatches, bool MultimediaMatches,
-    bool CommunicationsUnchanged, int? WriteError)
+internal sealed record SwitchResult(string Name, bool ConsoleMatches, bool MultimediaMatches,
+    bool CommunicationsMatches, bool Changed, int? WriteError)
 {
-    public bool Success => ConsoleMatches && MultimediaMatches && CommunicationsUnchanged && WriteError is null;
+    public bool Success => ConsoleMatches && MultimediaMatches && CommunicationsMatches && WriteError is null;
+    public bool ShouldNotify(bool enabled) => enabled && Success && Changed;
 }
 
 internal static class AudioSwitchService
@@ -23,38 +24,36 @@ internal static class AudioSwitchService
         return currentId == second ? first : null;
     }
 
-    public static SwitchResult? SwitchTo(string id)
+    public static SwitchResult? SwitchTo(string id, bool switchCommunications)
     {
         using var audio = new CoreAudioReader();
-        // The list may have changed while the user was choosing a number.
-        if (!audio.ReadActiveOutputs().Any(output => output.Id == id))
-        {
-            return null;
-        }
+        var target = audio.ReadActiveOutputs().FirstOrDefault(output => output.Id == id);
+        if (target.Id is null) return null;
 
-        var communications = audio.GetDefaultId(AudioRole.Communications);
+        var communicationTarget = switchCommunications ? id : audio.GetDefaultId(AudioRole.Communications);
         int? writeError = null;
+        bool changed = false;
         try
         {
             using var policy = new PolicyConfigClient();
-            foreach (var role in new[] { AudioRole.Console, AudioRole.Multimedia })
+            foreach (var role in Enum.GetValues<AudioRole>())
             {
-                if (audio.GetDefaultId(role) != id)
-                {
-                    policy.SetDefault(id, role);
-                }
+                if (role == AudioRole.Communications && !switchCommunications) continue;
+                if (audio.GetDefaultId(role) == id) continue;
+                policy.SetDefault(id, role);
+                changed = true;
             }
         }
         catch (COMException error)
         {
-            // The first write may have succeeded. Read back both roles even on failure.
+            // Some roles may have changed. Always verify all three.
             writeError = error.HResult;
         }
 
-        return new SwitchResult(
+        return new SwitchResult(target.Name,
             audio.GetDefaultId(AudioRole.Console) == id,
             audio.GetDefaultId(AudioRole.Multimedia) == id,
-            audio.GetDefaultId(AudioRole.Communications) == communications,
-            writeError);
+            audio.GetDefaultId(AudioRole.Communications) == communicationTarget,
+            changed, writeError);
     }
 }
